@@ -57,6 +57,7 @@
 ```
 .
 ├── 黄未宝梦幻王国.html    # 成品：单文件离线游戏（唯一需要分发的文件）
+├── index.html            # GitHub Pages 入口跳转页
 ├── src/                  # 构建源码
 │   ├── grand_head.html   # HTML 骨架、样式、场景/天空/装饰/主角建模
 │   ├── grand_rides.js    # 55 项设施模型与动画、可驾驶输入
@@ -77,6 +78,28 @@ python3 build.py     # 输出 ../黄未宝梦幻王国.html
 ```
 
 `build.py` 会把 Three.js、封面图和三段源码合并成单个 HTML，输出文件可直接双击验证。
+
+## 部署
+
+这是一个**纯静态单文件项目**：没有后端、没有数据库、没有外部请求，只要把文件放到任意 HTTP 服务上就能玩。`index.html` 是跳转到游戏页的入口。
+
+### 已部署：GitHub Pages
+
+- 在线地址：<https://cadernn.github.io/playground/>
+- 仓库的 `gh-pages` 分支由 GitHub Pages 自动发布；本地更新后执行：
+
+```bash
+git push origin main && git push origin main:gh-pages
+```
+
+### 其他部署方式
+
+| 方式 | 做法 |
+| --- | --- |
+| 任意静态托管 / 对象存储 | 把 `黄未宝梦幻王国.html` 和 `index.html` 上传到 Nginx、阿里云 OSS、腾讯云 COS 等，开启静态网站托管即可 |
+| Cloudflare Pages / Netlify / Vercel | 关联此 GitHub 仓库，构建命令留空、输出目录填 `/`，自动部署并分配域名 |
+| 本机 / 局域网 | `python3 -m http.server 8090`；局域网分享时改用 `--bind 0.0.0.0`，同 Wi-Fi 设备访问 `http://本机IP:8090/` |
+| 直接分发 | 把 `黄未宝梦幻王国.html` 单个文件发给别人，双击离线可玩，不需要任何服务 |
 
 ## 浏览器要求
 
