@@ -1,0 +1,12 @@
+{
+  "name": "star-carnival-build",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build dependencies for 星光嘉年华 single-file 3D amusement park game",
+  "scripts": {
+    "build": "python3 build.py"
+  },
+  "dependencies": {
+    "three": "0.160.1"
+  }
+}

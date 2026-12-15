@@ -1,0 +1,13 @@
+# 本地工具与记忆
+.workbuddy/
+.DS_Store
+
+# 依赖
+node_modules/
+__pycache__/
+
+# 设计过程稿与旧版本（仓库只保留最新成品）
+*.png
+星星游乐园.html
+星球游乐场.html
+暮光奇遇.html
