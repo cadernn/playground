@@ -11,3 +11,6 @@ __pycache__/
 星星游乐园.html
 星球游乐场.html
 暮光奇遇.html
+
+# 发布构建目录
+dist/

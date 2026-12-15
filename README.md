@@ -85,6 +85,12 @@ python3 build.py     # 输出 ../黄未宝梦幻王国.html
 
 这是一个**纯静态单文件项目**：没有后端、没有数据库、没有外部请求，只要把文件放到任意 HTTP 服务上就能玩。`index.html` 是跳转到游戏页的入口。
 
+### 已部署：WorkBuddy 发布为应用（国内直连，推荐用于分享）
+
+- 分享链接：<https://huangweibao-park.app.workbuddy.host/?sharecode=TGRAXL7AV2>
+- 发布目录 `dist/`：`index.html` 就是游戏本体（为避免跳转丢失分享码），并带有访问统计标签；`dist/` 由本地生成、已加入 `.gitignore`
+- 更新方式：重新生成 `dist/`（`index.html` 为游戏页副本，`黄未宝梦幻王国.html` 为原始单文件），再用 WorkBuddy 的「发布为应用」对该目录重新发布，链接不变
+
 ### 已部署：Cloudflare Pages
 
 - 在线地址：<https://huangweibao-park.pages.dev/>（根路径跳转到游戏页，游戏页为 `…/黄未宝梦幻王国`）
