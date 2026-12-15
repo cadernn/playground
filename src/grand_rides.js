@@ -1333,6 +1333,72 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
     tick(e,dt){rock.rotation.z=Math.sin(e*1.7)*.2;rock.rotation.x=Math.cos(e*1.25)*.09;rock.position.y=.9+Math.abs(Math.sin(e*1.7))*.05}});
 }
 
+// 55) FLUME RIDE — 激流勇进：原木船爬上木塔高台，从水槽俯冲进水池，溅起水花
+{
+  const cx=-33.9,cz=-2.4,p=group(scene,cx,0,cz);
+  // ---- 水池（靠入口一侧）
+  const pool=group(p,1.9,0,0);
+  cyl(pool,MAT_STONE,0,.16,0,2.5,.32);
+  mesh(pool,new T.CylinderGeometry(2.2,2.2,.2,32),'#9b8a70',0,.3,0,1,1,1,false);
+  const water=mesh(pool,new T.CircleGeometry(2.12,36),new T.MeshStandardMaterial({color:'#4db8ee',roughness:.08,metalness:.4,transparent:true,opacity:.88}),0,.345,0,1,1,1,false);water.rotation.x=-Math.PI/2;
+  torusRing(pool,'#e6d7bd',0,.44,0,2.24,.15,'y',false);
+  for(let i=0;i<10;i++){const a=i*TAU/10+.2;sph(pool,i%2?bulb:cyanG,Math.cos(a)*2.38,.52,Math.sin(a)*2.38,.075,false)}
+  for(let i=0;i<7;i++){const a=i*TAU/7;sph(pool,'#c9ab8f',Math.cos(a)*2.38,.3,Math.sin(a)*2.38,.24,.14,.24,false)}
+  for(let i=0;i<5;i++){const a=i*TAU/5+1.1;mesh(pool,new T.CircleGeometry(.24,10),'#6fcf8a',Math.cos(a)*1.7,.36,Math.sin(a)*1.7).rotation.x=-Math.PI/2}
+  // ---- 木塔高台（远离入口一侧）
+  const tower=group(p,-2.9,0,0);
+  rbox(tower,MAT_STONE,0,.15,0,3.4,.3,3.4,.3);
+  for(const x of [-1.25,1.25])for(const z of [-1.25,1.25]){beam(tower,MAT_WOOD,v(x,0,z),v(x*.72,5.0,z*.72),.13)}
+  for(const y of [1.6,3.1]){for(const sgn of [-1,1]){beam(tower,MAT_WOOD2,v(-1.1,y,sgn*1.05),v(-.86,y+1.1,sgn*.86),.05);beam(tower,MAT_WOOD2,v(1.1,y,sgn*1.05),v(.86,y+1.1,sgn*.86),.05)}}
+  rbox(tower,MAT_WOOD2,0,5.06,0,2.6,.14,2.6,.1);
+  for(const x of [-1.05,1.05])for(const z of [-1.05,1.05])cyl(tower,MAT_BRASS,x,5.8,z,.05,1.3);
+  mesh(tower,new T.ConeGeometry(1.95,1.05,4),stripeMat(['#ff7a7a','#fff6e0'],8),0,7.0,0).rotation.y=Math.PI/4;
+  sph(tower,bulb,0,7.6,0,.11,false);halo(tower,0,7.45,0,1.8);
+  for(let i=0;i<4;i++){const a=i*TAU/4+.78;sph(tower,i%2?bulb:cyanG,Math.cos(a)*1.52,5.56,Math.sin(a)*1.52,.07,false)}
+  for(const x of [-1.1,1.1]){beam(tower,MAT_BRASS,v(x,5.1,1.25),v(x,5.9,1.25),.035);sph(tower,bulb,x,5.95,1.25,.06,false)}
+  // ---- 俯冲水槽（塔顶 → 水面）+ 两侧白边护栏 + 支架
+  const chutePts=[v(-2.6,5.25,0),v(-1.3,4.85,0),v(.1,3.55,0),v(1.4,1.75,0),v(2.45,.62,0)];
+  const chute=new T.CatmullRomCurve3(chutePts);
+  mesh(p,new T.TubeGeometry(chute,44,.6,10,false),new T.MeshStandardMaterial({color:'#38b8e8',roughness:.1,metalness:.4,transparent:true,opacity:.86}),0,0,0,1,1,1,false);
+  for(const side of [-.62,.62]){const pts=chutePts.map(q=>v(q.x,q.y,side));mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(pts),44,.075,6,false),MAT_WHITE,0,0,0,1,1,1,false)}
+  for(let i=1;i<5;i++){const pt=chute.getPointAt(i/5);beam(p,MAT_WOOD,v(pt.x,0,pt.z),v(pt.x,pt.y-.45,pt.z),.075);torusRing(p,MAT_BRASS,pt.x,pt.y*.55,pt.z,.1,.03,'y',false);sph(p,bulb,pt.x,pt.y+.48,pt.z,.06,false)}
+  // ---- 提升坡道（水池边 → 塔顶）
+  const liftPts=[v(1.9,1.25,0),v(.4,2.15,0),v(-1.0,3.25,0),v(-2.3,4.65,0)];
+  mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(liftPts),32,.4,8,false),'#3f7fa0',0,0,0,1,1,1,false);
+  for(const side of [-.3,.3]){const pts=liftPts.map(q=>v(q.x,q.y,side));mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(pts),32,.045,5,false),'#d5e2f2',0,0,0,1,1,1,false)}
+  for(let i=1;i<4;i++){const pt=new T.CatmullRomCurve3(liftPts).getPointAt(i/4);beam(p,MAT_WOOD,v(pt.x,0,pt.z),v(pt.x,pt.y-.3,pt.z),.06)}
+  // ---- 船行路径（闭合）：水池 → 提升坡 → 塔顶转向 → 俯冲 → 水池回旋
+  const path=new T.CatmullRomCurve3([
+    v(2.6,.44,0),v(1.7,.44,-1.15),v(.6,.72,-1.0),v(.1,1.7,-.45),v(-.9,3.0,-.2),v(-2.2,4.5,-.05),v(-2.85,5.3,0),
+    v(-2.3,5.2,.05),v(-1.1,4.75,.05),v(.1,3.5,.05),v(1.4,1.75,.05),v(2.3,.72,.05),v(3.0,.44,.7),v(2.6,.44,1.15)
+  ],true);
+  // ---- 原木船 x2
+  const boats=[],bcols=['#b5623a','#c97a46'];
+  for(let i=0;i<2;i++){const b=group(p),c=bcols[i];
+    capsule(b,c,0,.2,0,.34,.95).rotation.x=Math.PI/2;
+    rbox(b,'#8f4a2c',0,.4,0,1.42,.09,.5,.04,false);
+    rbox(b,'#8f4a2c',0,.28,-.02,1.7,.12,.78,.06);
+    for(const sgn of [-1,1]){rbox(b,c,sgn*.6,.36,0,.18,.36,.6,.06);torusRing(b,MAT_BRASS,sgn*.72,.42,.34,.08,.03,'x',false)}
+    rbox(b,cream,0,.5,-.58,.5,.22,.1,.03,false);
+    sph(b,MAT_GOLD,0,.8,.8,.09,.12,.09,false);sph(b,bulb,0,.94,.8,.055,false);
+    boats.push({g:b,seat:seatAt(b,0,.44,-.06)})}
+  // ---- 水花（船俯冲入水时）
+  const splash=group(p,2.95,.44,.35);splash.visible=false;
+  const splashRings=[0,1,2].map(()=>{const m=new T.MeshBasicMaterial({color:'#eaf8ff',transparent:true,opacity:.9});const r=mesh(splash,new T.TorusGeometry(.5,.075,8,26),m,0,0,0,1,1,1,false);r.rotation.x=Math.PI/2;return r});
+  const splashDrops=[];for(let i=0;i<9;i++){const a=i*TAU/9+.3;const m=new T.MeshBasicMaterial({color:'#f2fbff',transparent:true,opacity:.95});const d=mesh(splash,ballG,m,Math.cos(a)*.5,0,Math.sin(a)*.5,.085,.125,.085,false);splashDrops.push({m:d,a})}
+  const CYC=13;
+  regRide({root:p,name:'激流勇进',short:'激流勇进',icon:'≋',col:'#5cc8ff',cx,cz,rr:5.4,gate:inward(cx,cz,7.0),exit:inward(cx,cz,6.3),duration:9,board:.8,seat:boats[0].seat,sit:true,yoff:0,boardPt:v(cx+4.6,0,cz),hint:'原木船爬上高台，冲进水池溅起大水花！',
+    alignDock(){const cur=wrap((this.phase||0)+elapsed/CYC);if(cur>.07&&cur<.95)this.phase=(this.phase||0)-cur+.02},
+    tick(e,dt){const base=(this.phase||0)+e/CYC;
+      for(let i=0;i<boats.length;i++){const t=wrap(base+i*.5),pt=path.getPointAt(t),tg=path.getTangentAt(t);
+        boats[i].g.position.copy(pt);boats[i].g.rotation.y=Math.atan2(tg.x,tg.z);
+        boats[i].g.rotation.x=-Math.asin(Math.max(-.5,Math.min(.5,tg.y)))*.45}
+      const hit=wrap(base-.72),show=hit<.22;splash.visible=show;
+      for(const r of splashRings)r.visible=false;for(const d of splashDrops)d.m.visible=false;
+      if(show){const s=hit/.22;
+        splashRings.forEach((r,i)=>{const k=(s-i*.14)/.72;if(k>0&&k<1){r.visible=true;r.scale.setScalar(.5+k*2.4);r.material.opacity=(1-k)*.9}});
+        splashDrops.forEach((d,i)=>{const k=(s-i*.025)/.8;if(k>0&&k<1){d.m.visible=true;const rr=.4+k*2.0;d.m.position.set(Math.cos(d.a)*rr,.08+Math.sin(Math.PI*k)*1.35,Math.sin(d.a)*rr);d.m.scale.setScalar(1-k*.65)}})}}});}
+
 // a few warm point lights for atmosphere
 for(const [x,y,z,c,int] of [[-12.5,5,-5.5,'#ffaf5f',28],[14,4,-4.5,'#ffc86b',26],[8,3,13,'#ff9a6b',22],[0,3,-8,'#ffb0c8',18],[0,3,6,'#ffbe73',20]]){
   const pl=new T.PointLight(c,int,12);pl.position.set(x,y,z);scene.add(pl)}

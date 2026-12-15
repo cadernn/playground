@@ -5,7 +5,7 @@
     cd src && npm install && python3 build.py
 可选环境变量：
     THREE_MODULE  指定 three.module.min.js 路径（覆盖 node_modules 里的默认位置）
-    OUT           指定输出路径（默认 ../星光嘉年华.html）
+    OUT           指定输出路径（默认 ../黄未宝梦幻王国.html）
 """
 import base64
 import os
@@ -48,6 +48,6 @@ cover = base64.b64encode((HERE / "dusk.jpg").read_bytes()).decode()
 
 out = (head + "\n" + rides + "\n" + tail).replace("__THREE__", engine).replace("__COVER__", cover)
 
-out_path = Path(os.environ.get("OUT", ROOT / "星光嘉年华.html"))
+out_path = Path(os.environ.get("OUT", ROOT / "黄未宝梦幻王国.html"))
 out_path.write_text(out, encoding="utf-8")
 print("written", out_path, out_path.stat().st_size, "bytes")

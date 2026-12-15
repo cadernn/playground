@@ -4,7 +4,7 @@ const particles=[];
 const keys=new Set(),done=new Set();
 let ride=null,near=-1,dest=null,route=[],pending=-1,elapsed=0,gait=0,theta=0,audio=null,sound=false,msgTimer=0,msg='',last=performance.now();
 const prevP=v(),dirV=v(0,0,1);
-const action=$('#action'),hint=$('#hint'),airPad=$('#airPad'),clamp=T.MathUtils.clamp,icons=['◈','↘','✦','⚡','➤','⚓','✧','◉','↕','◍','◊','✺','▤','≈','⌘','✈','❖','⇅','◔','☂','⬢','⛵','⌂','✹','⛭','➤','⇧','⊛','✸','◎','✿','✎','☄','⇹','✱','⊘','⧫','◇','✥','⌬','⚙','⌖','☍','❁','✜','⊞','▲','✹','❃','◍','⊚','☼','◈','⊛','⊛','⊛','⊛','⊛','⊛'];
+const action=$('#action'),hint=$('#hint'),airPad=$('#airPad'),clamp=T.MathUtils.clamp,icons=['◈','↘','✦','⚡','➤','⚓','✧','◉','↕','◍','◊','✺','▤','≈','⌘','✈','❖','⇅','◔','☂','⬢','⛵','⌂','✹','⛭','➤','⇧','⊛','✸','◎','✿','✎','☄','⇹','✱','⊘','⧫','◇','✥','⌬','⚙','⌖','☍','❁','✜','⊞','▲','✹','❃','◍','⊚','☼','◈','⊛','≋','⊛','⊛','⊛','⊛'];
 // ---- 视角状态：主视角(fp) / 俯视角(top) ----
 let viewMode='fp';   // 'fp' 越肩主视角 | 'fpp' 真正第一人称 | 'top' 俯视角
 const fpCam=new T.PerspectiveCamera(72,innerWidth/innerHeight,.06,800);fpCam.rotation.order='YXZ';
@@ -251,7 +251,7 @@ const CATS=[['all','全部'],['thrill','刺激'],['family','亲子'],['water','�
 const CCOL={thrill:'#ff7a7a',family:'#ffd166',water:'#6fc8ff',spin:'#b08cff',sight:'#7fe0a8'};
 const CATOF={
   thrill:['过山车','小过山车','太空梭','跳楼机','海盗船','大摆锤','星际风暴','蹦极塔','太空舱','疯狂巴士','摩天秋千','摆摆龙','弹跳飞人','冲浪高手','旋转飞盘'],
-  water:['彩虹滑道','漂流','游船','香蕉船','水上滚筒','碰碰船'],
+  water:['彩虹滑道','漂流','游船','香蕉船','水上滚筒','碰碰船','激流勇进'],
   spin:['摩天轮','迷你摩天轮','旋转木马','咖啡杯','旋转飞椅','章鱼机','飞碟','小蜜蜂','飞天扫帚','太空火箭','转转桶','旋转飞毯','直升机','小丑转椅','旋转小鸭','转转雪圈','摇摆屋','碰碰车','卡丁车'],
   sight:['缆车','小火车','热气球','飘飘球','叮当电车','动感影院','淘气堡','挖掘机']};
 {const catMap={};for(const [c,arr] of Object.entries(CATOF))for(const n of arr)catMap[n]=c;
@@ -355,7 +355,7 @@ function stop(cancel=false){
   done.add(i);score();ping(760);
   const n=done.size===rides.length?46:16;
   for(let j=0;j<n;j++){const o=mesh(scene,boxG,j%2?bulb:cyanG,r.exit.x,1.2,r.exit.z,.12,.12,.12,false);particles.push({o,v:v((seed()-.5)*3.4,1.2+seed()*3.2,(seed()-.5)*3.4),t:1.4+seed()*.5})}
-  speak(done.size===rides.length?'全部通关！你是星光嘉年华小冠军！':`拿到${r.short}星章！`,4);
+  speak(done.size===rides.length?'全部通关！你是黄未宝梦幻王国小冠军！':`拿到${r.short}星章！`,4);
 }
 // ---- 镜头交互：拖动旋转视角 / 滚轮远近 / 方向键环视 ----
 const dom=renderer.domElement,ray=new T.Raycaster(),plane=new T.Plane(v(0,1,0),0),hit=v();
