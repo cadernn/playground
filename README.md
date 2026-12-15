@@ -57,7 +57,9 @@
 ```
 .
 ├── 黄未宝梦幻王国.html    # 成品：单文件离线游戏（唯一需要分发的文件）
-├── index.html            # GitHub Pages 入口跳转页
+├── index.html            # 入口跳转页（GitHub Pages / Cloudflare Pages 根路径）
+├── scripts/
+│   └── deploy-cloudflare.sh  # 一键重新部署到 Cloudflare Pages
 ├── src/                  # 构建源码
 │   ├── grand_head.html   # HTML 骨架、样式、场景/天空/装饰/主角建模
 │   ├── grand_rides.js    # 55 项设施模型与动画、可驾驶输入
@@ -82,6 +84,18 @@ python3 build.py     # 输出 ../黄未宝梦幻王国.html
 ## 部署
 
 这是一个**纯静态单文件项目**：没有后端、没有数据库、没有外部请求，只要把文件放到任意 HTTP 服务上就能玩。`index.html` 是跳转到游戏页的入口。
+
+### 已部署：Cloudflare Pages
+
+- 在线地址：<https://huangweibao-park.pages.dev/>（根路径跳转到游戏页，游戏页为 `…/黄未宝梦幻王国`）
+- 项目名 `huangweibao-park`，采用 Direct Upload（直接上传）方式，不依赖 GitHub 集成
+- 更新后重新部署（先 `npx wrangler login`，或设置 `CLOUDFLARE_API_TOKEN`）：
+
+```bash
+./scripts/deploy-cloudflare.sh
+```
+
+- 说明：Cloudflare Pages 会把 `xxx.html` 自动 308 重定向到无后缀的 `xxx`；根目录 `index.html` 的跳转在两边都能正常到达游戏页
 
 ### 已部署：GitHub Pages
 
