@@ -26,6 +26,8 @@ button:hover,button:focus-visible{background:rgba(56,44,82,.95);border-color:#ff
 button:disabled{opacity:.45;cursor:default}
 .tools{position:absolute;top:62px;right:22px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;max-width:66%;z-index:5}
 .tools button{min-height:34px;font-size:12px;padding:5px 12px}
+.tools button.rec-on{background:#ff5d5d;color:#fff;border-color:#7a1f1f;box-shadow:0 3px #7a1f1f;animation:recPulse 1.1s ease-in-out infinite}
+@keyframes recPulse{50%{filter:brightness(1.12)}}
 .info{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(96%,900px);display:grid;gap:7px;text-align:center;pointer-events:none;z-index:5}
 #hint{margin:0 auto;background:rgba(28,22,42,.9);border:1px solid rgba(255,215,155,.4);border-radius:999px;padding:7px 16px;font-weight:800;font-size:13px}
 /* 底部快捷条 */
@@ -113,6 +115,8 @@ button:disabled{opacity:.45;cursor:default}
   <button id="wxBtn">天气 晴</button>
   <button id="musicBtn" aria-pressed="true">音乐 开</button>
   <button id="sound" aria-pressed="false">音效 关</button>
+  <button id="shotBtn" title="保存当前画面为 PNG 图片">◉ 截图</button>
+  <button id="recBtn" title="录制游戏画面（再点一次停止并保存）">● 录像</button>
   <button id="reset">回到起点</button>
 </div>
 <div class="badge">WASD 移动 · E 上车 · 右键切视角（主视角 / 第一人称 / 俯视）</div>
@@ -2195,6 +2199,51 @@ function score(){const total=rides.length;
     const ic=r.btn.querySelector('.ico');if(ic)ic.textContent=dn?'★':(icons[i]||r.icon||'✦')}
   updateMeta(true);updRideBtn()}
 function reset(){ride=null;dest=null;route=[];pending=-1;near=-1;keys.clear();actor.position.set(0,0,3.2);actor.rotation.set(0,.25,0);marker.visible=false;focus.set(0,.5,0);done.clear();score();speak('新一轮探索开始！',2)}
+// ===== 截图 & 游戏内录像 =====
+function stampNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
+function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function takeShot(){
+  try{renderer.render(scene,activeCam);renderer.domElement.toBlob(b=>{if(b)downloadBlob(b,`黄未宝梦幻王国-截图-${stampNow()}.png`);else speak('截图失败',2)},'image/png');speak('已保存截图',2);ping(760)}
+  catch(e){speak('截图失败',2)}
+}
+$('#shotBtn').onclick=takeShot;
+const rec={on:false,mr:null,stream:null,chunks:[],t0:0,timer:0,mime:'',nodes:null};
+function recLabel(){const b=$('#recBtn');if(!rec.on){b.textContent='● 录像';b.classList.remove('rec-on');return}
+  const s=Math.floor((Date.now()-rec.t0)/1000),mm=String(Math.floor(s/60)).padStart(2,'0'),ss=String(s%60).padStart(2,'0');
+  b.textContent=`■ 停止 ${mm}:${ss}`;b.classList.add('rec-on')}
+function startRec(){
+  if(rec.on)return;
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){speak('当前浏览器不支持游戏内录像，可以用系统录屏',3);return}
+  try{
+    const stream=renderer.domElement.captureStream(30);
+    rec.nodes=null;
+    if(audio&&mus.out&&audio.state==='running'){
+      try{const dest=audio.createMediaStreamDestination(),g=audio.createGain();g.gain.value=.6;
+        mus.out.connect(g);g.connect(dest);
+        for(const tr of dest.stream.getAudioTracks())stream.addTrack(tr);
+        rec.nodes={g,dest}}catch(e){}
+    }
+    const types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'];
+    rec.mime=types.find(x=>MediaRecorder.isTypeSupported(x))||'';
+    const opts=rec.mime?{mimeType:rec.mime,videoBitsPerSecond:8e6,audioBitsPerSecond:160000}:undefined;
+    const mr=new MediaRecorder(stream,opts);
+    rec.chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)rec.chunks.push(e.data)};
+    mr.onstop=()=>{
+      const isMp4=(rec.mime||'').startsWith('video/mp4'),type=isMp4?'video/mp4':'video/webm',ext=isMp4?'mp4':'webm';
+      if(rec.chunks.length)downloadBlob(new Blob(rec.chunks,{type}),`黄未宝梦幻王国-录像-${stampNow()}.${ext}`);
+      rec.chunks=[];rec.on=false;rec.mr=null;rec.stream=null;
+      if(rec.nodes){try{mus.out.disconnect(rec.nodes.g);rec.nodes.g.disconnect()}catch(e){}rec.nodes=null}
+      clearInterval(rec.timer);rec.timer=0;recLabel();
+      speak(`录像已保存（已下载 ${ext} 文件）`,3);ping(720)
+    };
+    rec.on=true;rec.mr=mr;rec.stream=stream;rec.t0=Date.now();rec.mime=rec.mime||(mr.mimeType||'video/webm');
+    mr.start(1000);
+    rec.timer=setInterval(recLabel,250);recLabel();
+    speak('开始录像（再点一次停止并保存）',3);ping(880);
+  }catch(e){rec.on=false;recLabel();speak('录像启动失败',3)}
+}
+function stopRec(){if(!rec.on||!rec.mr)return;try{rec.mr.stop()}catch(e){}}
+$('#recBtn').onclick=()=>{rec.on?stopRec():startRec()};
 $('#reset').onclick=reset;
 
 // ===== 界面：设施面板（分类/卡片/距离）与全园地图 =====
