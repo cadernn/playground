@@ -521,7 +521,7 @@ addEventListener('resize',resize);resize();
 const wp=v(),uv=v(),wanted=v(),speed=10.5,camOff=v(),camPos=v(),topW=v(),boardTo=v(),lastPos=v();
 const seatQ=new T.Quaternion();
 function ease(t){return t*t*(3-2*t)}
-const tmpV=v();
+const tmpV=v(),tmpW=v();
 function lerpAngle(a,b,t){const d=Math.atan2(Math.sin(b-a),Math.cos(b-a));return a+d*t}
 function frame(now){
   requestAnimationFrame(frame);
@@ -534,17 +534,23 @@ function frame(now){
   if(ride){
     const p=ride,r=rides[p.i];p.t+=dt;const t=p.t,bd=r.board||1;
     if(r.path){
-      // 滑道：绕塔楼梯走上去 -> 沿彩虹滑道滑下 -> 循环（直到主动下车）
-      const CYC=8.6,CL=2.4,off=r.slideGroup.position;
-      topW.copy(r.top).add(off);
-      const c=t%CYC;
-      if(c<CL){
-        const f=clamp(c/CL,0,1),a=f*TAU*2.5,rad=1.15*(1-f)+.12;
-        actor.position.set(topW.x+Math.cos(a)*rad,topW.y*f,topW.z+Math.sin(a)*rad);
-        faceAngle(-Math.sin(a),Math.cos(a),dt);moving=1;
+      // 滑道：走进塔底 -> 绕塔螺旋楼梯上到塔顶 -> 沿彩虹大滑道冲下 -> 循环（直到主动下车）
+      const CYC=r.cycle||8.6,CL=r.climb||2.4,off=r.slideGroup.position,TOP=r.top.y;
+      const turns=r.climbTurns||2.5,a0=r.climbA0||0,Rc=r.climbR||1.15,WI=r.walkIn||0,BY=r.climbBaseY||0;
+      const stairPos=(f,out)=>{const a=a0+f*TAU*turns,rad=Rc*(1-.13*f);return out.set(off.x+Math.cos(a)*rad,BY+(TOP-BY)*f,off.z+Math.sin(a)*rad)};
+      if(t<WI){
+        const k=t/WI;stairPos(0,tmpV);tmpW.set(tmpV.x,0,tmpV.z);actor.position.copy(p.from).lerp(tmpW,clamp(k*1.05,0,1));
+        if(k>.85)actor.position.y=BY*(k-.85)/.15;
+        faceAngle(tmpV.x-p.from.x,tmpV.z-p.from.z,dt);moving=k<.94?1:0;
       }else{
-        const f=(c-CL)/(CYC-CL);r.curve.getPointAt(f,tmpV);actor.position.copy(tmpV).add(off);
-        r.curve.getTangentAt(f,tmpV);faceAngle(tmpV.x,tmpV.z,dt);pose='handsUp';
+        const c=(t-WI)%CYC;
+        if(c<CL){
+          const f=clamp(c/CL,0,1);stairPos(f,actor.position);
+          const a=a0+f*TAU*turns;faceAngle(-Math.sin(a),Math.cos(a),dt);moving=1;
+        }else{
+          const f=(c-CL)/(CYC-CL);r.curve.getPointAt(f,tmpV);actor.position.copy(tmpV).add(off);
+          r.curve.getTangentAt(f,tmpV);faceAngle(tmpV.x,tmpV.z,dt);pose='handsUp';
+        }
       }
     }else{
       r.seat.getWorldPosition(tmpV);

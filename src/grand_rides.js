@@ -201,34 +201,107 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
     tick(e,dt){rotor.rotation.z+=dt*.16;for(const [c] of cabins)c.rotation.z=-rotor.rotation.z+Math.sin(e*1.1+c.userData.ph)*.055}});
 }
 
-// 2) RAINBOW SPIRAL SLIDE — 彩虹螺旋滑道：草坪土丘、木塔、条纹顶、螺旋梯、滑道
+// 2) RAINBOW SPIRAL SLIDE — 巨型彩虹螺旋滑道：9.5m 城堡滑梯塔 + 3 圈大螺旋彩虹道(约 106m) + 彩虹拱门/隧道 + 海洋球池
 {
-  const cx=21.9,cz=6.5,s=group(scene,cx,0,cz);
-  sph(s,'#6fae5e',0,.15,0,3.1,1.25,2.7);sph(s,'#86c070',-.9,.5,.6,1.7,.95,1.5);sph(s,'#a6d486',.9,.35,-1.0,1.4,.8,1.3);
-  for(const [x,z,r] of [[-1.8,1.1,.6],[1.9,1.4,.5],[-2.2,-.7,.45],[1.5,-1.7,.4]])sph(s,'#a89a88',x,.28,z,r,r*.72,r);
-  for(const x of [-.85,.85])for(const z of [-.85,.85])cyl(s,MAT_WOOD,x,2.6,z,.1,5.2);
-  for(const y of [1.3,2.7,4.1]){for(const [a,b,c,d] of [[-.85,-.85,.85,-.85],[-.85,.85,.85,.85],[-.85,-.85,-.85,.85],[.85,-.85,.85,.85]])beam(s,'#6d4b36',v(a,y,b),v(c,y,d),.05);
-    beam(s,'#6d4b36',v(-.85,y-1.3,-.85),v(.85,y,-.85),.04);beam(s,'#6d4b36',v(.85,y-1.3,-.85),v(-.85,y,-.85),.04);
-    beam(s,'#6d4b36',v(-.85,y-1.3,.85),v(.85,y,.85),.04);beam(s,'#6d4b36',v(.85,y-1.3,.85),v(-.85,y,.85),.04)}
-  rbox(s,'#8d6045',0,5.2,0,2.3,.2,2.3,.14);
-  for(const [x,z] of [[-1.02,-1.02],[1.02,-1.02],[-1.02,1.02],[1.02,1.02],[-1.02,0],[1.02,0],[0,-1.02],[0,1.02]]){cyl(s,MAT_BRASS,x,5.66,z,.035,.7);sph(s,bulb,x,6.02,z,.055,false)}
-  for(const [a,b,c,d] of [[-1.02,-1.02,1.02,-1.02],[-1.02,1.02,1.02,1.02],[-1.02,-1.02,-1.02,1.02],[1.02,-1.02,1.02,1.02]])beam(s,MAT_BRASS,v(a,5.98,b),v(c,5.98,d),.032);
-  mesh(s,new T.ConeGeometry(1.8,1.25,24),stripeMat(['#ff7a8a','#fff6e0'],14),0,6.85,0);
-  torusRing(s,'#ffd66b',0,6.22,0,1.78,.05,'y',false);cyl(s,MAT_GOLD,0,7.55,0,.06,.5);sph(s,glow('#ffd166',1.6),0,7.88,0,.14,false);
-  const pts=[];for(let i=0;i<=24;i++){const u=i/24,ang=u*TAU*1.35-.7,rad=1.3+u*1.9,y=5.15*(1-u)*(1-u*.18)+.26;pts.push(v(Math.cos(ang)*rad,y,Math.sin(ang)*rad))}
-  pts.push(v(1.1,.22,4));const curve=new T.CatmullRomCurve3(pts),top=curve.getPointAt(0);
-  function rail(u,d,h=0){const p=curve.getPointAt(u),k=curve.getTangentAt(u);return p.add(v(k.z,0,-k.x).normalize().multiplyScalar(d)).add(v(0,h,0))}
-  const lanes=['#ff5e78','#ffaa4c','#ffe666','#63e6a8','#66c8ff'];
-  for(let j=0;j<5;j++){const ps=[],ids=[];for(let i=0;i<=64;i++){for(const d of [-.54+j*.216,-.54+(j+1)*.216])ps.push(...rail(i/64,d).toArray());if(i<64){const b=i*2;ids.push(b,b+1,b+2,b+1,b+3,b+2)}}
+  const cx=35.0,cz=-6.0,s=group(scene,cx,0,cz),RR=9.1;
+  const lanes=['#ff5e78','#ff9d4c','#ffe666','#63e6a8','#66c8ff','#b48cff'];
+  // ---- 滑道曲线：塔顶出发 -> 3.15 圈外扩大螺旋（下半段波浪起伏）-> 末端缓冲弯 ----
+  const TOPY=9.55,TURNS=3.15,R0=3.0,R1=7.35,CLIMB_A0=-Math.PI*.5;
+  const yOf=u=>{
+    const keys=[[0,TOPY],[.13,8.6],[.32,6.35],[.5,4.85],[.68,3.6],[.84,2.3],[.94,1.58],[1,1.42]];
+    let y=1.42;for(let i=0;i<keys.length-1;i++){const u0=keys[i][0],y0=keys[i][1],u1=keys[i+1][0],y1=keys[i+1][1];if(u<=u1){const k=Math.max(0,Math.min(1,(u-u0)/(u1-u0)));y=y0+(y1-y0)*(k*k*(3-2*k));break}}
+    const w=Math.max(0,Math.min(1,(u-.48)/.1))*Math.max(0,Math.min(1,(.93-u)/.07));
+    return y+Math.sin((u-.48)*TAU*3.6)*.2*w;
+  };
+  const pts=[];
+  for(let i=0;i<=150;i++){const u=i/150,ang=Math.PI*.5+u*TAU*TURNS,rad=R0+(R1-R0)*Math.pow(u,.95);pts.push(v(Math.cos(ang)*rad,yOf(u),Math.sin(ang)*rad))}
+  for(let i=1;i<=10;i++){const k=i/10,ang=Math.PI*.5+TAU*TURNS+k*.42,rad=R1+.12*Math.sin(k*Math.PI);pts.push(v(Math.cos(ang)*rad,1.42-(1.42-.4)*k*k,Math.sin(ang)*rad))}
+  const curve=new T.CatmullRomCurve3(pts),top=curve.getPointAt(0);
+  const HW=.69,LANES=6;
+  function rail(u,d,h=0){const p=curve.getPointAt(u),k=curve.getTangentAt(u),l=Math.hypot(k.x,k.z)||1;return p.add(v(k.z/l,0,-k.x/l).multiplyScalar(d)).add(v(0,h,0))}
+  function basisAt(u){const p=curve.getPointAt(u),k=curve.getTangentAt(u),l=Math.hypot(k.x,k.z)||1;return {p,t:v(k.x/l,0,k.z/l),n:v(k.z/l,0,-k.x/l)}}
+  // ---- 6 道彩虹滑面 ----
+  for(let j=0;j<LANES;j++){
+    const ps=[],ids=[],NS=180,d0=-HW+j*(2*HW/LANES),d1=-HW+(j+1)*(2*HW/LANES);
+    for(let i=0;i<=NS;i++){const u=i/NS;ps.push(...rail(u,d0).toArray(),...rail(u,d1).toArray());if(i<NS){const b=i*2;ids.push(b,b+1,b+2,b+1,b+3,b+2)}}
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(ps,3));geo.setIndex(ids);geo.computeVertexNormals();
-    mesh(s,geo,new T.MeshStandardMaterial({color:lanes[j],emissive:lanes[j],emissiveIntensity:.5,roughness:.22,side:T.DoubleSide}),0,0,0)}
-  for(const d of [-.58,.58]){const pp=Array.from({length:60},(_,i)=>rail(i/59,d,.16));mesh(s,new T.TubeGeometry(new T.CatmullRomCurve3(pp),70,.085,8,false),glow(d<0?'#ffe6f2':'#e6fbff',.8))}
-  for(let i=1;i<=6;i++){const u=i/8,pt=curve.getPointAt(u);if(pt.y>1.2)beam(s,MAT_WOOD,v(pt.x,0,pt.z),v(pt.x,pt.y-.1,pt.z),.06)}
-  // 螺旋楼梯踏步（与主角攀爬轨迹一致）
-  for(let i=0;i<22;i++){const f=i/22,ang=-.7-f*TAU*2,rad=1.05,x=Math.cos(ang)*rad,z=Math.sin(ang)*rad,y=.3+f*4.6;
-    const st=rbox(s,MAT_WOOD2,x,y,z,.5,.07,.3,.03,false);st.rotation.y=-ang+Math.PI/2;
-    if(i%3===0)beam(s,MAT_WOOD,v(x*1.08,y-.3,z*1.08),v(x*1.08,y,z*1.08),.03)}
-  regRide({root:s,name:'彩虹螺旋滑道',short:'彩虹滑道',icon:'↘',col:'#ff94bb',cx,cz,rr:4.8,gate:inward(cx,cz,6.4),exit:v(cx+1.1,0,cz+4.6),duration:7.5,curve,top,slideGroup:s,path:true,hint:'沿螺旋彩虹滑下来啦！',tick(){}});
+    const lm=new T.MeshStandardMaterial({color:lanes[j],emissive:lanes[j],emissiveIntensity:.42,roughness:.2,side:T.DoubleSide});lm.userData.envI=.8;
+    mesh(s,geo,lm,0,0,0);
+  }
+  // 两侧发光护栏
+  for(const d of [-HW-.06,HW+.06]){const pp=Array.from({length:90},(_,i)=>rail(i/89,d,.15));mesh(s,new T.TubeGeometry(new T.CatmullRomCurve3(pp),260,.09,8,false),glow(d<0?'#ffe6f2':'#e6fbff',.8))}
+  // ---- 支撑柱 + 柱脚 + 金环 + 斜撑 ----
+  for(let i=1;i<=13;i++){const u=i/14.5,pt=curve.getPointAt(u);if(pt.y<.75)continue;const h=pt.y-.22,col=i%2?MAT_WOOD:'#fff6e0';
+    rbox(s,'#e8dcc4',pt.x,.08,pt.z,.42,.14,.42,.06,false);
+    cyl(s,col,pt.x,.14+h/2,pt.z,.085,h);
+    torusRing(s,MAT_GOLD,pt.x,.14+h*.62,pt.z,.105,.028,'y',false);
+    torusRing(s,'#ffd66b',pt.x,.24+h,pt.z,.1,.03,'y',false);
+    if(h>3){const ang=Math.atan2(pt.z,pt.x);beam(s,'#6d4b36',v(pt.x+Math.cos(ang)*.55,.14,pt.z+Math.sin(ang)*.55),v(pt.x,Math.min(h,1.9),pt.z),.045)}
+  }
+  // ---- 彩虹拱门 + 彩虹隧道 ----
+  const UP=v(0,1,0),bm=new T.Matrix4();
+  for(const [u,c] of [[.06,'#ff8fb3'],[.2,'#ffc46b'],[.34,'#ffe666'],[.5,'#7fe8b0'],[.64,'#7fd0ff'],[.8,'#c39bff'],[.93,'#ff9ad5']]){
+    const {p,t,n}=basisAt(u);bm.makeBasis(n,UP,t);const g=group(s,p.x,p.y,p.z);g.quaternion.setFromRotationMatrix(bm);
+    const m=new T.Mesh(new T.TorusGeometry(1.05,.085,10,26,Math.PI),mat(c,.35,.35));m.castShadow=true;g.add(m);
+    sph(g,glow(c,1.6),0,1.14,0,.09,false);halo(g,0,1.14,0,1.1);
+    for(const sd of [-1,1])rbox(g,MAT_GOLD,sd*1.02,.04,0,.08,.26,.08,.03,false);
+  }
+  for(const u of [.27,.58,.86]){
+    const {p,t,n}=basisAt(u);bm.makeBasis(n,UP,t);const g=group(s,p.x,p.y+.02,p.z);g.quaternion.setFromRotationMatrix(bm);
+    const barrel=new T.Mesh(new T.CylinderGeometry(1.02,1.02,1.5,20,1,true),stripeMat(lanes,12));barrel.material.side=T.DoubleSide;barrel.rotation.x=Math.PI/2;barrel.castShadow=true;g.add(barrel);
+    for(const zz of [-.75,.75])torusRing(g,MAT_GOLD,0,0,zz,1.03,.07,'z',false);
+  }
+  // ---- 终点海洋球池 ----
+  {const ep=curve.getPointAt(1),ex=ep.x,ez=ep.z;
+   cyl(s,MAT_STONE,ex,.1,ez,2.35,.2,false);cyl(s,'#dff4ff',ex,.235,ez,2.1,.07,false);
+   torusRing(s,'#fff6e0',ex,.26,ez,2.1,.16,'y',false);
+   for(let i=0;i<26;i++){const a=i*2.399,rr=Math.sqrt(i/26)*1.75;sph(s,lanes[i%LANES],ex+Math.cos(a)*rr,.38+(i%3)*.05,ez+Math.sin(a)*rr,.17,false)}
+   for(const [dx,dz] of [[-1.6,-1.1],[1.7,.6]]){cyl(s,MAT_BRASS,ex+dx,.6,ez+dz,.04,1.2,false);sph(s,glow('#ffd166',1.7),ex+dx,1.24,ez+dz,.09,false);halo(s,ex+dx,1.24,ez+dz,1.1)}
+  }
+  // ---- 滑梯塔：石台广场 + 木构塔身 + 发光窗 + 顶层平台 + 彩虹尖顶 + 旋转金星 + 螺旋楼梯 ----
+  cyl(s,MAT_STONE,0,.09,0,4.7,.18,36,false);cyl(s,'#eadbc0',0,.22,0,3.5,.12,32,false);
+  for(let i=0;i<12;i++){const a=i*TAU/12+.26;sph(s,['#ff7a7a','#ffd166','#ff9ad5','#fff6e0'][i%4],Math.cos(a)*4.25,.28,Math.sin(a)*4.25,.2,.14,.2,false);sph(s,'#5fae62',Math.cos(a)*4.25,.24,Math.sin(a)*4.25,.28,.1,.24,false)}
+  const W=1.25,H=9.25;
+  for(const sx of [-1,1])for(const sz of [-1,1])rbox(s,MAT_WOOD2,sx*W,H/2+.25,sz*W,.22,H,.22,.04);
+  for(const y of [1.7,3.5,5.3,7.1,8.8]){
+    for(const [a,b,c,d] of [[-W,-W,W,-W],[-W,W,W,W],[-W,-W,-W,W],[W,-W,W,W]]){
+      beam(s,'#6d4b36',v(a,y,b),v(c,y,d),.055);
+      beam(s,'#5c3f2d',v(a,y-1.8,b),v(c,y,d),.035);beam(s,'#5c3f2d',v(c,y-1.8,d),v(a,y,b),.035);
+    }
+  }
+  for(const y of [2.6,4.4,6.2,7.9])for(let k=0;k<4;k++){
+    const a=k*Math.PI/2,wg=group(s,Math.sin(a)*(W+.03),y,Math.cos(a)*(W+.03));wg.rotation.y=a;
+    torusRing(wg,MAT_GOLD,0,0,0,.3,.055,'z',false);
+    mesh(wg,new T.CircleGeometry(.27,20),glow('#ffe1a0',.9),0,0,.005,1,1,1,false);
+  }
+  const DY=9.42;
+  rbox(s,MAT_WOOD2,0,DY,0,3.5,.16,3.5,.08);
+  rbox(s,'#fff6e0',0,DY+.02,2.45,1.9,.1,1.5,.06,false);
+  for(const [a,b,c,d] of [[-1.7,-1.7,1.7,-1.7],[-1.7,1.7,-.85,1.7],[.85,1.7,1.7,1.7],[-1.7,-1.7,-1.7,1.7],[1.7,-1.7,1.7,1.7]]){
+    beam(s,MAT_BRASS,v(a,DY+.5,b),v(c,DY+.5,d),.035);
+    const n=Math.max(2,Math.round(Math.hypot(c-a,d-b)/.5));for(let i=0;i<=n;i++){const k=i/n;cyl(s,MAT_BRASS,a+(c-a)*k,DY+.27,b+(d-b)*k,.03,.5,false)}
+  }
+  for(const sd of [-1,1]){beam(s,MAT_BRASS,v(sd*1.05,DY+.5,1.85),v(sd*1.05,DY+.5,3.15),.035);for(const zz of [1.9,2.5,3.1])cyl(s,MAT_BRASS,sd*1.05,DY+.27,zz,.03,.5,false)}
+  for(let i=0;i<12;i++){const a=i*TAU/12;sph(s,i%2?bulb:glow(lanes[i%LANES],1.5),Math.cos(a)*1.72,DY+.58,Math.sin(a)*1.72,.06,false)}
+  mesh(s,new T.ConeGeometry(2.3,2.0,30),stripeMat([...lanes,'#fff6e0'],24),0,DY+1.1,0);
+  torusRing(s,MAT_GOLD,0,DY+.12,0,2.3,.085,'y',false);
+  cyl(s,MAT_BRASS,0,DY+2.2,0,.05,.55,false);sph(s,glow('#ffd166',1.7),0,DY+2.42,0,.14,false);halo(s,0,DY+2.42,0,1.8);
+  {const shp=new T.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?.36:.85,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shp.lineTo(x,y):shp.moveTo(x,y)}shp.closePath();
+   const sg=new T.ExtrudeGeometry(shp,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:1});sg.translate(0,0,-.08);
+   const star=mesh(s,sg,MAT_GOLD,0,DY+2.95,0,.48,.48,.48);TICKERS.push(t=>{star.rotation.y=t*.7});
+  }
+  // 螺旋楼梯（与主角攀爬轨迹一致：从入口侧塔底盘旋到塔顶出发平台）
+  const STEPS=46,STURNS=2.5,SR=1.98,SY0=.24,SY1=9.36;
+  for(let i=0;i<STEPS;i++){const f=i/STEPS,a=CLIMB_A0+f*TAU*STURNS,rad=SR*(1-.13*f),x=Math.cos(a)*rad,z=Math.sin(a)*rad,y=SY0+(SY1-SY0)*f;
+    const st=rbox(s,MAT_WOOD2,x,y,z,.7,.075,.36,.025,false);st.rotation.y=-a;
+    if(i%4===0){const bx=Math.cos(a)*(rad+.32),bz=Math.sin(a)*(rad+.32);cyl(s,'#6d4b36',bx,y/2,bz,.035,y,false)}
+    if(i%3===0){const a2=a,rr2=rad+.42;cyl(s,'#6d4b36',Math.cos(a2)*rr2,y+.43,Math.sin(a2)*rr2,.022,.9,false);
+      if(i%9===0)sph(s,glow('#ffd166',1.6),Math.cos(a2)*rr2,y+.96,Math.sin(a2)*rr2,.06,false)}
+  }
+  for(const [off,hh,tr] of [[.42,.86,.034],[.42,.1,.028]]){const pp=[];for(let i=0;i<=60;i++){const f=i/60,a=CLIMB_A0+f*TAU*STURNS,rad=SR*(1-.13*f)+off,y=SY0+(SY1-SY0)*f+hh;pp.push(v(Math.cos(a)*rad,y,Math.sin(a)*rad))}
+    mesh(s,new T.TubeGeometry(new T.CatmullRomCurve3(pp),130,tr,8,false),MAT_WOOD2)}
+  regRide({root:s,name:'彩虹螺旋滑道',short:'彩虹滑道',icon:'↘',col:'#ff94bb',cx,cz,rr:RR,gate:v(cx,0,cz-RR-1.15),exit:v(cx+1.9,0,cz-RR-.55),duration:7.5,curve,top,slideGroup:s,path:true,
+    cycle:18,climb:3.0,climbR:SR,climbTurns:STURNS,climbA0:CLIMB_A0,climbBaseY:.22,walkIn:1.1,hint:'爬上高塔，沿百米彩虹大滑道冲下来！',tick(){}});
 }
 
 // 3) CAROUSEL — 金色旋转木马：拼色底盘、雕花立柱、条纹伞、八匹小马
@@ -1528,6 +1601,6 @@ for(const [x,y,z,c,int] of [[-12.5,5,-5.5,'#ffaf5f',28],[14,4,-4.5,'#ffc86b',26]
 }
 // 统一压低环境反射对漫反射的冲淡，仅保留金属/玻璃/水面的高光质感
 (function tuneEnv(){const done=new Set(),boost=new Set([MAT_GOLD,MAT_BRASS,MAT_GLASS,MAT_IRON]);
-  scene.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!m||done.has(m)||!m.isMeshStandardMaterial)continue;done.add(m);m.envMapIntensity=boost.has(m)?.8:(m.map&&m.roughness<.12?.75:.22)}});
+  scene.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!m||done.has(m)||!m.isMeshStandardMaterial)continue;done.add(m);m.envMapIntensity=m.userData.envI!==undefined?m.userData.envI:(boost.has(m)?.8:(m.map&&m.roughness<.12?.75:.22))}});
 })();
 buildAO();
