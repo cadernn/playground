@@ -173,6 +173,7 @@ function regRide(cfg){
     else{cfg.btn=b;b.title=cfg.name;b.innerHTML=`<span class="ico">${cfg.icon}</span><span class="nm">${cfg.short}</span><span class="meta"></span>`}
     b.onclick=()=>guide(rides.indexOf(cfg));$('#'+where).append(b)}
   if(cfg.cx!==undefined&&cfg.rr)aoBlob(cfg.cx,cfg.cz,Math.max(2.2,cfg.rr*1.16),'strong');
+  POOLS.push({x:p.x,z:p.z,r:2.4,col,i:1.0});if(cfg.cx!==undefined&&cfg.rr)POOLS.push({x:cfg.cx,z:cfg.cz,r:Math.max(2.6,cfg.rr*.8),col,i:.5});
   rides.push(cfg);return cfg;
 }
 function seatAt(parent,x,y,z){return group(parent,x,y,z)}
@@ -1603,4 +1604,4 @@ for(const [x,y,z,c,int] of [[-12.5,5,-5.5,'#ffaf5f',28],[14,4,-4.5,'#ffc86b',26]
 (function tuneEnv(){const done=new Set(),boost=new Set([MAT_GOLD,MAT_BRASS,MAT_GLASS,MAT_IRON]);
   scene.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!m||done.has(m)||!m.isMeshStandardMaterial)continue;done.add(m);m.envMapIntensity=m.userData.envI!==undefined?m.userData.envI:(boost.has(m)?.8:(m.map&&m.roughness<.12?.75:.22))}});
 })();
-buildAO();
+buildAO();buildLightPools();
