@@ -1402,3 +1402,16 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
 // a few warm point lights for atmosphere
 for(const [x,y,z,c,int] of [[-12.5,5,-5.5,'#ffaf5f',28],[14,4,-4.5,'#ffc86b',26],[8,3,13,'#ff9a6b',22],[0,3,-8,'#ffb0c8',18],[0,3,6,'#ffbe73',20]]){
   const pl=new T.PointLight(c,int,12);pl.position.set(x,y,z);scene.add(pl)}
+
+// ===== 乘坐姿势分配：按设施玩法指定主角姿势（关节骨架与姿势定义见 HERO / POSE_DEF）=====
+{
+  const POSE_BY_SHORT={
+    过山车:'handsUp',小过山车:'handsUp',跳楼机:'handsUp',太空梭:'handsUp',海盗船:'handsUp',大摆锤:'handsUp',
+    旋转飞盘:'handsUp',星际风暴:'handsUp',蹦极塔:'handsUp',滑索飞人:'handsUp',飞天扫帚:'handsUp',摩天秋千:'handsUp',
+    弹跳飞人:'handsUp',冲浪高手:'handsUp',疯狂巴士:'handsUp',太空火箭:'handsUp',跳跳蛙:'handsUp',激流勇进:'handsUp',彩虹滑道:'handsUp',
+    摩天轮:'wave',迷你摩天轮:'wave',旋转木马:'wave',小火车:'wave',游船:'wave',漂流:'wave',缆车:'wave',飞碟:'wave',
+    咖啡杯:'wave',叮当电车:'wave',转转雪圈:'wave',飘飘球:'wave',摇摆屋:'wave',香蕉船:'wave',旋转小鸭:'wave',
+    卡丁车:'drive',挖掘机:'drive',直升机:'drive',碰碰车:'drive',热气球:'drive',自控飞机:'drive',碰碰船:'drive'
+  };
+  for(const r of rides){r.pose=POSE_BY_SHORT[r.short]||(r.drive?'drive':(r.sit===false?null:'sit'))}
+}

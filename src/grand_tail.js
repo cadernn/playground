@@ -233,17 +233,84 @@ function guide(i){if(ride||i<0||i>=rides.length)return;const r=rides[i];
   pending=i;keys.clear();walkTo(r.gate);speak(`正走向${r.name}`,3)}
 function step(dx,dz){const p=actor.position;if(valid(p.x+dx,p.z))p.x+=dx;if(valid(p.x,p.z+dz))p.z+=dz}
 function faceAngle(x,z,dt){if(Math.abs(x)+Math.abs(z)<.0001)return;const y=Math.atan2(x,z),d=Math.atan2(Math.sin(y-actor.rotation.y),Math.cos(y-actor.rotation.y));actor.rotation.y+=d*(1-Math.exp(-16*dt))}
-function animateActor(speed,dt,pose){gait+=dt*(speed?11:3);const a=Math.sin(gait);
-  body.position.y=pose?0:(speed?Math.abs(a)*.085:Math.sin(gait)*.02);
-  for(let i=0;i<2;i++){const d=i===0?1:-1;legs[i].rotation.x=pose?-1.18:d*a*speed*.75;arms[i].rotation.x=pose?-.55:-d*a*speed*.65}
-  head.rotation.z=pose?.05:a*.025}
+// ===== 主角姿势系统：关节目标 → 平滑混合 =====
+// 通道：hip/knee(髋/膝 x)；shx/shz(肩 x/z)、elbx/elbz(肘 x/z)、torso/head(x/z)；bob 为身体起伏
+// 符号约定：hip.x<0 腿向前；knee.x>0 小腿后折；肩 z：左臂负=外展、正=内收，右臂正=外展、负=内收
+const POSE_DEF={
+  idle:{hip:[0,0],knee:[.04,.04],shx:[-.10,-.10],shz:[-.17,.17],elbx:[-.34,-.34],elbz:[0,0],torso:[.02,0],head:[0,0],shy:[0,0],bob:0},
+  sit:{hip:[-1.24,-1.24],knee:[1.28,1.28],shx:[-.55,-.55],shz:[.08,-.08],elbx:[-.60,-.60],elbz:[0,0],torso:[.06,0],head:[0,0],shy:[0,0],bob:0},
+  handsUp:{hip:[-1.24,-1.24],knee:[1.28,1.28],shx:[-.18,-.18],shz:[-2.62,2.62],elbx:[-.24,-.24],elbz:[-.12,.12],torso:[-.05,0],head:[-.12,0],shy:[.22,.22],bob:0},
+  drive:{hip:[-1.20,-1.20],knee:[1.22,1.22],shx:[-.92,-.92],shz:[.14,-.14],elbx:[-.42,-.42],elbz:[0,0],torso:[.10,0],head:[.02,0],shy:[0,0],bob:0},
+  wave:{hip:[-1.24,-1.24],knee:[1.28,1.28],shx:[-.55,-.15],shz:[.08,2.42],elbx:[-.60,-.20],elbz:[0,.30],torso:[.06,0],head:[-.02,-.08],shy:[0,.18],bob:0}};
+function clonePose(p){return {hip:[...p.hip],knee:[...p.knee],shx:[...p.shx],shz:[...p.shz],elbx:[...p.elbx],elbz:[...p.elbz],torso:[...p.torso],head:[...p.head],shy:[...p.shy],bob:p.bob}}
+let curPose=clonePose(POSE_DEF.idle),poseName='idle',waveT=0,waveAuto=2.2,blinkT=1.8+Math.random()*2,blinkA=0;
+function animateActor(speed,dt,pose){
+  const t=elapsed;gait+=dt*(speed?11:3);
+  const name=pose||(speed?'walk':'idle');
+  let tg;
+  if(name==='walk'){
+    const sw=Math.sin(gait),A=.78;
+    const kneeL=.08+1.0*Math.max(0,Math.cos(gait+.25)),kneeR=.08+1.0*Math.max(0,-Math.cos(gait+.25));
+    tg={hip:[-sw*A,sw*A],knee:[kneeL,kneeR],
+      shx:[sw*.62,-sw*.62],shz:[-.14,.14],
+      elbx:[-.32-.36*Math.max(0,-sw),-.32-.36*Math.max(0,sw)],elbz:[0,0],
+      torso:[.10,.05*sw],head:[-.04,-.03*sw],shy:[0,0],bob:Math.abs(sw)*.075};
+  }else{
+    tg=clonePose(POSE_DEF[name]||POSE_DEF.idle);
+    if(name==='idle'){
+      // 呼吸 + 轻微晃动 + 左右张望 + 偶尔自己挥手
+      tg.bob=Math.sin(gait)*.018;
+      tg.shz[0]+=Math.sin(t*1.7)*.035;tg.shz[1]-=Math.sin(t*1.7)*.035;
+      tg.shx[0]+=Math.sin(t*1.3)*.05;tg.shx[1]-=Math.sin(t*1.3)*.05;
+      tg.torso[1]=Math.sin(t*.9)*.025;tg.head[2]=Math.sin(t*.7)*.07;tg.head[0]=Math.sin(t*.5)*.04;
+      waveAuto-=dt;if(waveAuto<=0){waveAuto=6.5+Math.random()*2.5;waveT=1.25}
+    }else if(name==='handsUp'){ // 兴奋地左右晃
+      const k=Math.sin(t*5.2);tg.shz[0]-=.09*k;tg.shz[1]+=.09*k;tg.head[2]=k*.05;
+    }else if(name==='drive'){ // 小幅打方向
+      const k=Math.sin(t*6.4);tg.shx[0]+=k*.10;tg.shx[1]-=k*.10;tg.torso[1]+=k*.045;
+    }else if(name==='sit'){
+      tg.head[2]+=Math.sin(t*.8)*.05;tg.head[0]+=Math.sin(t*.55)*.03;
+    }else if(name==='wave'){waveT=Math.max(waveT,.9)}
+  }
+  // 挥手叠加（站立被叫到 idle / 乘坐 wave）
+  if(waveT>0&&(name==='idle'||name==='wave')){
+    const w=Math.sin(t*8.2);
+    tg.shx[1]=-.12;tg.shz[1]=2.42+.12*w;tg.elbx[1]=-.18;tg.elbz[1]=.30+.48*Math.sin(t*8.2+.5);
+    tg.shy[1]=Math.max(tg.shy[1],.18);tg.head[2]=-.09;
+  }
+  waveT=Math.max(0,waveT-dt);
+  // 平滑逼近目标姿势（走/兴奋切换更快，坐下更柔）
+  const k=1-Math.exp(-dt*((name==='walk'||name==='handsUp'||name==='drive')?24:14));
+  for(const key of ['hip','knee','shx','shz','elbx','elbz','torso','head','shy'])for(let i=0;i<2;i++)curPose[key][i]+=(tg[key][i]-curPose[key][i])*k;
+  curPose.bob+=(tg.bob-curPose.bob)*k;
+  // 写入骨架
+  body.position.y=pose?0:curPose.bob;
+  for(let i=0;i<2;i++){
+    legs[i].rotation.x=curPose.hip[i];knees[i].rotation.x=curPose.knee[i];
+    arms[i].position.y=1.08+curPose.shy[i];arms[i].rotation.x=curPose.shx[i];arms[i].rotation.z=curPose.shz[i];
+    elbows[i].rotation.x=curPose.elbx[i];elbows[i].rotation.z=curPose.elbz[i];
+  }
+  torso.rotation.x=curPose.torso[0];torso.rotation.z=curPose.torso[1];
+  head.rotation.x=curPose.head[0];head.rotation.z=curPose.head[1];
+  // 二级动效：围巾飘带
+  const wind=t*6+(speed?gait*1.1:0);
+  scarfBack.rotation.x=(.30+(speed?.55:0)+(pose?.30:0)+.10*Math.sin(t*2.1))+.12*Math.sin(wind);
+  scarfBack.rotation.z=.16*Math.sin(t*3.3+(speed?gait:.8));
+  scarfBack2.rotation.x=.22+.20*Math.sin(wind+.8);
+  scarfBack2.rotation.z=.18*Math.sin(t*3.3+1.4+(speed?gait:.8));
+  // 眨眼
+  blinkT-=dt;if(blinkT<=0){blinkT=2.4+Math.random()*2.8;blinkA=.16}
+  let ey=1;if(blinkA>0){blinkA-=dt;ey=Math.max(.12,Math.abs(blinkA-.08)/.08)}
+  eyes[0].scale.y=eyes[1].scale.y=ey;
+  poseName=name;
+}
 function score(){const total=rides.length;
   $('#score').innerHTML=`<b>★</b> ${done.size} / ${total}`;
   for(const [i,r] of rides.entries()){const dn=done.has(i);
     r.btn.classList.toggle('done',dn);
     const ic=r.btn.querySelector('.ico');if(ic)ic.textContent=dn?'★':(icons[i]||r.icon||'✦')}
   updateMeta(true);updRideBtn()}
-function reset(){ride=null;dest=null;route=[];pending=-1;near=-1;keys.clear();actor.position.set(0,0,3.2);actor.rotation.set(0,.25,0);marker.visible=false;focus.set(0,.5,0);done.clear();score();speak('新一轮探索开始！',2)}
+function reset(){ride=null;dest=null;route=[];pending=-1;near=-1;keys.clear();actor.position.set(0,0,3.2);actor.rotation.set(0,.25,0);waveT=1.35;marker.visible=false;focus.set(0,.5,0);done.clear();score();speak('新一轮探索开始！',2)}
 // ===== 截图 & 游戏内录像 =====
 function stampNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
@@ -475,7 +542,7 @@ function frame(now){
         faceAngle(-Math.sin(a),Math.cos(a),dt);moving=1;
       }else{
         const f=(c-CL)/(CYC-CL);r.curve.getPointAt(f,tmpV);actor.position.copy(tmpV).add(off);
-        r.curve.getTangentAt(f,tmpV);faceAngle(tmpV.x,tmpV.z,dt);pose=true;
+        r.curve.getTangentAt(f,tmpV);faceAngle(tmpV.x,tmpV.z,dt);pose='handsUp';
       }
     }else{
       r.seat.getWorldPosition(tmpV);
@@ -488,7 +555,7 @@ function frame(now){
         else{const k1=ease(clamp((t-bd*.72)/(bd*.28),0,1));actor.position.lerpVectors(boardTo,tmpV,k1)}
       }else{
         actor.position.copy(tmpV);
-        pose=r.sit!==false;
+        pose=r.sit===false?false:(r.pose||'sit');
         if(pose){ // 坐姿随座位一起转/倾斜（木马、咖啡杯、海盗船、过山车…）
           r.seat.getWorldQuaternion(seatQ);actor.quaternion.slerp(seatQ,1-Math.exp(-dt*14));
         }
@@ -598,7 +665,7 @@ function renderHud(){
 let stuckT=0;
 requestAnimationFrame(frame);
 score();
-window.__park={get ride(){return ride},THREE:T,music:mus,startMusic,stopMusic,toggleMusic,scene,renderer,hemi,sun,fill,skyCv,skyCtx,skyTex,paintSky,rainbow,get pending(){return pending},get viewMode(){return viewMode},get orbit(){return{yaw:orbitYaw,pitch:orbitPitch,dist:orbitDist}},get top(){return{yaw:topYaw,pitch:topPitch}},actor,rides,get camera(){return activeCam},get fpp(){return{yaw:fppYaw,pitch:fppPitch,turn:fppTurn}},start,stop,guide};
+window.__park={get ride(){return ride},THREE:T,music:mus,startMusic,stopMusic,toggleMusic,scene,renderer,hemi,sun,fill,skyCv,skyCtx,skyTex,paintSky,rainbow,get pending(){return pending},get viewMode(){return viewMode},get orbit(){return{yaw:orbitYaw,pitch:orbitPitch,dist:orbitDist}},get top(){return{yaw:topYaw,pitch:topPitch}},actor,rides,get camera(){return activeCam},get fpp(){return{yaw:fppYaw,pitch:fppPitch,turn:fppTurn}},start,stop,guide,actorRig:{rig:{torso,head,scarfBack,scarfBack2,legs,knees,arms,elbows,eyes},poses:POSE_DEF,get pose(){return poseName},get cur(){return curPose},wave(){waveT=1.4}}};
 }
 </script>
 </body>

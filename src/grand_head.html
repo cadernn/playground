@@ -369,23 +369,53 @@ const dream={balloons:[],butterflies:[]};
     dream.butterflies.push({g,w1,w2,r:9+(i%5)*9.5,ph:i*1.31,sp:.32+(i%3)*.1});}
 }
 // ===== HERO =====
-// (stylized boy from reference)
+// (stylized boy from reference) — 带可动关节骨架：髋/膝/肩/肘 + 腰(躯干)/头 + 背后飘带 + 可眨眼眼睛
+// 层级：actor → body → { torso(腰枢轴) → head(眼睛), 双腿 hip→knee, 双臂 shoulder→elbow }
 const actor=group(scene,0,0,3.2),body=group(actor);
-const skin='#f2bfa0',hairCol='#2d1e18',jacketCol='#278c94',scarfCol='#ff6a2b',pantsCol='#4e4a44';
-sph(body,jacketCol,0,.88,0,.34,.38,.25);box(body,gold,0,.88,.22,.04,.38,.05);
-box(body,'#7c6148',0,.92,-.27,.42,.48,.22);box(body,'#9e7b59',0,1.02,-.35,.34,.18,.12);
-const scarfRing=mesh(body,new T.TorusGeometry(.27,.095,10,24),scarfCol,0,1.18,0,1,1,1);scarfRing.rotation.x=Math.PI/2;
-box(body,scarfCol,.13,1.01,.24,.13,.30,.08);box(body,'#e0551d',-.08,1.05,.24,.11,.20,.07);
-const head=group(body,0,1.48,.02);sph(head,skin,0,0,0,.37,.39,.34);
+const skin='#f2bfa0',hairCol='#2d1e18',jacketCol='#278c94',jacket2='#31a3ac',scarfCol='#ff6a2b',pantsCol='#4e4a44';
+// 躯干（枢轴在腰部：可前倾/侧摆，带动头与围巾）
+const torso=group(body,0,.62,0);
+sph(torso,jacketCol,0,.26,0,.34,.38,.25);box(torso,gold,0,.26,.22,.04,.38,.05);
+sph(torso,jacket2,0,.10,.01,.30,.24,.24,false);
+box(torso,'#7c6148',0,.30,-.27,.42,.48,.22);box(torso,'#9e7b59',0,.40,-.35,.34,.18,.12);
+const scarfRing=mesh(torso,new T.TorusGeometry(.27,.095,10,24),scarfCol,0,.56,0,1,1,1);scarfRing.rotation.x=Math.PI/2;
+box(torso,scarfCol,.13,.39,.24,.13,.30,.08);box(torso,'#e0551d',-.08,.43,.24,.11,.20,.07);
+// 背后围巾飘带（二级动效：走路/乘坐时迎风飘起）
+const scarfBack=group(torso,0,.56,-.24),scarfBack2=group(scarfBack,0,-.22,-.02);
+box(scarfBack,scarfCol,0,-.10,-.04,.14,.26,.055,false);
+box(scarfBack2,'#e0551d',0,-.09,-.03,.12,.22,.05,false);
+scarfBack.rotation.x=.45;scarfBack2.rotation.x=.25;
+// 头（可点头/歪头/张望）
+const head=group(torso,0,.86,.02);sph(head,skin,0,0,0,.37,.39,.34);
 for(const x of [-.35,.35])sph(head,skin,x,-.02,0,.075,.11,.075);
 sph(head,'#f28c82',-.20,-.08,.26,.085,.05,.04,false);sph(head,'#f28c82',.20,-.08,.26,.085,.05,.04,false);sph(head,'#e39b7d',0,-.03,.34,.045,.04,.04,false);
 const smile=mesh(head,new T.TorusGeometry(.09,.022,8,16,Math.PI),mat('#b04c46'),0,-.13,.295);smile.rotation.x=Math.PI;smile.rotation.z=Math.PI;
-for(const x of [-.13,.13]){sph(head,'#ffffff',x,.04,.30,.072,.082,.04,false);sph(head,'#1b1412',x,.04,.325,.048,.058,.03,false);sph(head,'#ffffff',x+.016,.06,.345,.018,false);box(head,hairCol,x,.15,.30,.11,.028,.03,false)}
+const eyes=[]; // 眼睛分组：缩放 y 即可眨眼
+for(const x of [-.13,.13]){const e=group(head,x,.04,.30);
+  sph(e,'#ffffff',0,0,0,.072,.082,.04,false);sph(e,'#1b1412',0,0,.025,.048,.058,.03,false);sph(e,'#ffffff',.016,.02,.045,.018,false);
+  eyes.push(e);box(head,hairCol,x,.15,.30,.11,.028,.03,false)}
 sph(head,hairCol,0,.15,-.05,.385,.32,.36);
 for(const [x,y,z,rx,rz] of [[-.15,.38,.12,.3,.4],[0,.43,.10,.4,0],[.17,.37,.11,.3,-.4],[-.25,.28,.16,.5,.6],[.25,.28,.16,.5,-.6],[0,.36,-.18,-.5,0],[-.18,.31,-.18,-.4,.4],[.18,.31,-.18,-.4,-.4]]){const t=mesh(head,coneG,hairCol,x,y,z,.12,.22,.12);t.rotation.set(rx,0,rz)}
-const legs=[],arms=[];
-for(const q of [-1,1]){const l=group(body,q*.14,.58,0);sph(l,pantsCol,0,-.20,0,.115,.26,.115);box(l,teal,0,-.48,.06,.16,.13,.26);box(l,scarfCol,0,-.45,.13,.15,.07,.12);legs.push(l);
-const a=group(body,q*.31,1.06,0);a.rotation.z=q*.16;sph(a,jacketCol,q*.04,-.14,0,.095,.20,.095);sph(a,skin,q*.06,-.32,.01,.08);arms.push(a)}
+const legs=[],knees=[],arms=[],elbows=[];
+for(const q of [-1,1]){
+  // 腿：髋 → 膝 → 裤腿 + 袜子 + 鞋 + 鞋底
+  const hip=group(body,q*.145,.62,0);sph(hip,pantsCol,0,-.14,0,.125,.22,.125);
+  const knee=group(hip,0,-.30,0);
+  sph(knee,pantsCol,0,-.07,0,.105,.17,.105);
+  box(knee,teal,0,-.165,.035,.155,.075,.17);
+  box(knee,teal,0,-.225,.055,.17,.125,.27);
+  box(knee,'#fff6e0',0,-.278,.06,.18,.05,.29,false);
+  box(knee,scarfCol,0,-.155,.125,.14,.06,.07,false);
+  legs.push(hip);knees.push(knee);
+  // 臂：肩 → 肘 → 袖子 + 袖口 + 手（静止略外展）
+  const sh=group(body,q*.315,1.08,0);sh.rotation.z=q*.15;
+  sph(sh,jacketCol,q*.02,-.12,0,.10,.185,.10);
+  const elb=group(sh,0,-.20,0);
+  sph(elb,jacketCol,0,-.07,0,.088,.145,.088);
+  mesh(elb,new T.TorusGeometry(.075,.026,8,16),'#fff6e0',0,-.155,0,1,1,1,false).rotation.x=Math.PI/2;
+  sph(elb,skin,0,-.225,0,.085,.092,.085);
+  arms.push(sh);elbows.push(elb);
+}
 actor.scale.setScalar(1.18);
 
 // ===== TIME & WEATHER SYSTEM =====
