@@ -317,7 +317,7 @@ function reset(){ride=null;dest=null;route=[];pending=-1;near=-1;keys.clear();ac
 function stampNow(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function takeShot(){
-  try{renderer.render(scene,activeCam);renderer.domElement.toBlob(b=>{if(b)downloadBlob(b,`黄未宝梦幻王国-截图-${stampNow()}.png`);else speak('截图失败',2)},'image/png');speak('已保存截图',2);ping(760)}
+  try{(POST&&POST.ok?POST.render(activeCam):renderer.render(scene,activeCam));renderer.domElement.toBlob(b=>{if(b)downloadBlob(b,`黄未宝梦幻王国-截图-${stampNow()}.png`);else speak('截图失败',2)},'image/png');speak('已保存截图',2);ping(760)}
   catch(e){speak('截图失败',2)}
 }
 $('#shotBtn').onclick=takeShot;
@@ -668,12 +668,12 @@ function renderHud(){
   const txt=ride?(rides[ride.i].hint||'尽情玩耍！')+(ride.drive?' · 拖动屏幕转视角':viewMode==='fpp'?' · 拖动环视':viewMode==='fp'?' · 拖动/方向键环视':' · 可拖动旋转园景')
     :msgTimer>0?msg:near>=0?`${rides[near].name} · 按 E 或点按钮上车`:(viewMode==='fpp'?'拖动屏幕环视 · WASD 走动':'选一个游乐项目，或点地面走走');
   if(hint.textContent!==txt)hint.textContent=txt;
-  renderer.render(scene,activeCam);ready=true;
+  if(POST&&POST.ok)POST.render(activeCam);else renderer.render(scene,activeCam);ready=true;
 }
 let stuckT=0;
 requestAnimationFrame(frame);
 score();
-window.__park={get ride(){return ride},THREE:T,music:mus,startMusic,stopMusic,toggleMusic,scene,renderer,hemi,sun,fill,skyCv,skyCtx,skyTex,paintSky,rainbow,get pending(){return pending},get viewMode(){return viewMode},get orbit(){return{yaw:orbitYaw,pitch:orbitPitch,dist:orbitDist}},get top(){return{yaw:topYaw,pitch:topPitch}},actor,rides,get camera(){return activeCam},get fpp(){return{yaw:fppYaw,pitch:fppPitch,turn:fppTurn}},start,stop,guide,actorRig:{rig:{torso,head,scarfBack,scarfBack2,legs,knees,arms,elbows,eyes},poses:POSE_DEF,get pose(){return poseName},get cur(){return curPose},wave(){waveT=1.4}}};
+window.__park={get ride(){return ride},THREE:T,music:mus,startMusic,stopMusic,toggleMusic,scene,renderer,hemi,sun,fill,skyCv,skyCtx,skyTex,paintSky,rainbow,get pending(){return pending},get viewMode(){return viewMode},get orbit(){return{yaw:orbitYaw,pitch:orbitPitch,dist:orbitDist}},get top(){return{yaw:topYaw,pitch:topPitch}},actor,rides,get camera(){return activeCam},get fpp(){return{yaw:fppYaw,pitch:fppPitch,turn:fppTurn}},start,stop,guide,post:POST,actorRig:{rig:{torso,head,scarfBack,scarfBack2,legs,knees,arms,elbows,eyes},poses:POSE_DEF,get pose(){return poseName},get cur(){return curPose},wave(){waveT=1.4}}};
 }
 </script>
 </body>
