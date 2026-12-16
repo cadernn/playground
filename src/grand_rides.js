@@ -2,42 +2,177 @@
 const rides=[],obstacles=[],carInput={x:0,z:0},balloonInput={x:0,z:0,up:0},planeInput={up:0};
 const wrap=t=>((t%1)+1)%1;
 function inward(cx,cz,d){const L=Math.hypot(cx,cz)||1;return v(cx-cx/L*d,0,cz-cz/L*d)}
-// ---- 精致化建模工具 ----
-const MAT_GOLD=mat('#ffd66b',.3,.7),MAT_BRASS=mat('#c9973f',.32,.78),MAT_IRON=mat('#4a4458',.5,.35),MAT_WOOD=mat('#8a5a3c',.72),MAT_WOOD2=mat('#a9714c',.68),MAT_STONE=mat('#c9b79c',.85),MAT_WHITE=mat('#fff6e0',.38);
-function torusRing(p,c,x,y,z,R,r,axis='y',sh=true){const o=mesh(p,new T.TorusGeometry(R,r,8,40),c,x,y,z,1,1,1,sh);if(axis==='y')o.rotation.x=Math.PI/2;else if(axis==='x')o.rotation.y=Math.PI/2;return o}
+// ---- 精致化建模工具（带几何缓存 / 程序纹理材质）----
+const MAT_GOLD=mat('#ffd66b',.24,.82),MAT_BRASS=mat('#c9973f',.26,.86),MAT_IRON=mat('#4a4458',.42,.55),
+  MAT_WOOD=new T.MeshStandardMaterial({map:texWood('#a9714c','#7a4c30'),roughness:.72}),
+  MAT_WOOD2=new T.MeshStandardMaterial({map:texWood('#8a5a3c','#5e3b26'),roughness:.68}),
+  MAT_STONE=new T.MeshStandardMaterial({map:texStone(),roughness:.85}),
+  MAT_WHITE=mat('#fff6e0',.3),MAT_GLASS=mat('#dff4ff',.06,.25);
+const GEO_CACHE=new Map();
+function cgeo(key,mk){let g=GEO_CACHE.get(key);if(!g){g=mk();GEO_CACHE.set(key,g)}return g}
+function torusRing(p,c,x,y,z,R,r,axis='y',sh=true){const o=mesh(p,cgeo('tr'+R+','+r,()=>new T.TorusGeometry(R,r,9,44)),c,x,y,z,1,1,1,sh);if(axis==='y')o.rotation.x=Math.PI/2;else if(axis==='x')o.rotation.y=Math.PI/2;return o}
 function rbox(p,c,x,y,z,w,h,d,r=.12,sh=true){
   r=Math.min(r,w/2,d/2);
-  const s=new T.Shape(),hw=w/2,hd=d/2;
-  s.moveTo(-hw+r,-hd);s.lineTo(hw-r,-hd);s.quadraticCurveTo(hw,-hd,hw,-hd+r);s.lineTo(hw,hd-r);s.quadraticCurveTo(hw,hd,hw-r,hd);
-  s.lineTo(-hw+r,hd);s.quadraticCurveTo(-hw,hd,-hw,hd-r);s.lineTo(-hw,-hd+r);s.quadraticCurveTo(-hw,-hd,-hw+r,-hd);
-  const g=new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSize:Math.min(r*.32,.045),bevelThickness:Math.min(r*.32,.045),bevelSegments:2,curveSegments:5});
-  g.translate(0,0,-h/2);g.rotateX(-Math.PI/2);g.computeVertexNormals();
+  const g=cgeo('rb'+w.toFixed(2)+','+h.toFixed(2)+','+d.toFixed(2)+','+r.toFixed(2),()=>{
+    const s=new T.Shape(),hw=w/2,hd=d/2;
+    s.moveTo(-hw+r,-hd);s.lineTo(hw-r,-hd);s.quadraticCurveTo(hw,-hd,hw,-hd+r);s.lineTo(hw,hd-r);s.quadraticCurveTo(hw,hd,hw-r,hd);
+    s.lineTo(-hw+r,hd);s.quadraticCurveTo(-hw,hd,-hw,hd-r);s.lineTo(-hw,-hd+r);s.quadraticCurveTo(-hw,-hd,-hw+r,-hd);
+    const gg=new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSize:Math.min(r*.32,.045),bevelThickness:Math.min(r*.32,.045),bevelSegments:2,curveSegments:5});
+    gg.translate(0,0,-h/2);gg.rotateX(-Math.PI/2);gg.computeVertexNormals();return gg});
   return mesh(p,g,c,x,y,z,1,1,1,sh);
 }
-function tube(p,c,pts,rad=.08,segs=48,closed=false,sh=true){const cv=new T.CatmullRomCurve3(pts,closed);return mesh(p,new T.TubeGeometry(cv,segs,rad,8,closed),c,0,0,0,1,1,1,sh)}
-function capsule(p,c,x,y,z,r,len,sh=true){return mesh(p,new T.CapsuleGeometry(r,len,4,12),c,x,y,z,1,1,1,sh)}
+function tube(p,c,pts,rad=.08,segs=48,closed=false,sh=true){const cv=new T.CatmullRomCurve3(pts,closed);return mesh(p,new T.TubeGeometry(cv,segs,rad,10,closed),c,0,0,0,1,1,1,sh)}
+function capsule(p,c,x,y,z,r,len,sh=true){return mesh(p,cgeo('cap'+r+','+len,()=>new T.CapsuleGeometry(r,len,5,14)),c,x,y,z,1,1,1,sh)}
 function stripeTex(cols,n=12){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');for(let i=0;i<n;i++){g.fillStyle=cols[i%cols.length];g.fillRect(i*512/n,0,512/n+1,128)}
   const sh=g.createLinearGradient(0,0,0,128);sh.addColorStop(0,'rgba(255,255,255,.3)');sh.addColorStop(.55,'rgba(255,255,255,0)');sh.addColorStop(1,'rgba(0,0,0,.22)');g.fillStyle=sh;g.fillRect(0,0,512,128);
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
-const stripeMat=(cols,n=12)=>new T.MeshStandardMaterial({map:stripeTex(cols,n),roughness:.55,side:T.DoubleSide});
+const stripeMatCache=new Map();
+function stripeMat(cols,n=12){const k=cols.join('|')+'|'+n;let m=stripeMatCache.get(k);if(!m){m=new T.MeshStandardMaterial({map:stripeTex(cols,n),roughness:.5,side:T.DoubleSide});stripeMatCache.set(k,m)}return m}
+// ---- 设施名牌贴图 + 5 种主题门头 ----
+const SIGN_CACHE=new Map();
+function signTex(icon,short,col){
+  const k=icon+'|'+short+'|'+col;let t=SIGN_CACHE.get(k);if(t)return t;
+  t=canvasTex(320,100,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const rr=(x,y,ww,hh,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+ww,y,x+ww,y+hh,r);g.arcTo(x+ww,y+hh,x,y+hh,r);g.arcTo(x,y+hh,x,y,r);g.arcTo(x,y,x+ww,y,r);g.closePath()};
+    rr(4,4,w-8,h-8,26);g.fillStyle='rgba(255,248,232,.97)';g.fill();g.lineWidth=7;g.strokeStyle=col;g.stroke();
+    g.beginPath();g.arc(52,h/2,33,0,6.3);g.fillStyle=col;g.fill();
+    g.fillStyle='#fffaf0';g.font='900 36px "PingFang SC",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(icon,52,h/2+2);
+    g.fillStyle='#3a2a52';g.font='900 40px "PingFang SC",system-ui,sans-serif';g.textAlign='left';g.fillText(short,96,h/2+2);
+  },1);
+  t.wrapS=t.wrapT=T.ClampToEdgeWrapping;SIGN_CACHE.set(k,t);return t;
+}
+function gateTheme(cfg,idx){
+  const nm=cfg.short+cfg.name;
+  if(/太空|星际|飞碟|火箭|太空梭|太空舱|卫星|滑索|缆车|过山车/.test(nm))return 'space';
+  if(/海|水|船|漂流|激流|滚筒|冲浪|天鹅|鸭/.test(nm))return 'ocean';
+  if(/森林|木|树|蛙|龙|蜜蜂|蝴蝶|鸟|蘑菇|小丑/.test(nm))return idx%2?'forest':'circus';
+  return idx%3===0?'candy':idx%3===1?'circus':'candy';
+}
+function buildGate(gv,cfg,theme,col,sx,sz){
+  const base=group(gv);
+  rbox(base,'#efe4cf',0,.05,0,2.05,.1,.66,.06,false);
+  rbox(base,'#d8c7ac',0,.13,0,1.86,.06,.5,.05,false);
+  for(const s of [-1,1]){
+    if(theme==='space'){cyl(base,'#3b3a6e',s*.84,.98,0,.082,1.72);torusRing(base,MAT_BRASS,s*.84,.5,0,.1,.03,'y',false);torusRing(base,cyanG,s*.84,1.5,0,.095,.028,'y',false);sph(base,cyanG,s*.84,1.88,0,.085,false);halo(base,s*.84,1.88,0,1.1)}
+    else if(theme==='ocean'){cyl(base,'#fff6e0',s*.84,.98,0,.082,1.72);torusRing(base,'#4db8ee',s*.84,.5,0,.105,.04,'y',false);torusRing(base,'#4db8ee',s*.84,1.5,0,.1,.035,'y',false);sph(base,'#bfe9ff',s*.84,1.88,0,.08,false);halo(base,s*.84,1.88,0,1.0)}
+    else if(theme==='forest'){cyl(base,MAT_WOOD,s*.84,.98,0,.09,1.72);torusRing(base,MAT_GOLD,s*.84,.45,0,.11,.035,'y',false);torusRing(base,MAT_GOLD,s*.84,1.56,0,.1,.03,'y',false);sph(base,'#6cc05e',s*.84,1.9,0,.14,.12,.14,false);
+      const mm=group(base,s*.84,.2,.3);cyl(mm,'#fff2dc',0,.06,0,.05,.12,false);mesh(mm,new T.SphereGeometry(.1,14,10,0,TAU,0,Math.PI/2),'#ff7a7a',0,.12,0,1,.8,1)}
+    else if(theme==='circus'){cyl(base,stripeMat(['#ff7a7a','#fff6e0'],3),s*.84,.98,0,.085,1.72);torusRing(base,MAT_GOLD,s*.84,.5,0,.1,.03,'y',false);sph(base,bulb,s*.84,1.88,0,.085,false);halo(base,s*.84,1.88,0,1.0)}
+    else{cyl(base,stripeMat(['#ffb3d1','#fff6e0'],3),s*.84,.98,0,.085,1.72);torusRing(base,MAT_GOLD,s*.84,.5,0,.1,.03,'y',false);sph(base,'#fff0f6',s*.84,1.9,0,.1,.09,.1,false);sph(base,bulb,s*.84,2.0,0,.055,false);halo(base,s*.84,2.0,0,.9)}
+  }
+  if(theme==='space'){rbox(base,'#2d2b54',0,1.14,0,1.84,.15,.17,.06);box(base,gold,0,1.14,.1,1.1,.04,.02,false)}
+  else if(theme==='ocean'){rbox(base,'#4db8ee',0,1.14,0,1.84,.15,.17,.07);for(let i=0;i<4;i++)torusRing(base,'#fff6e0',-.54+i*.36,1.26,0,.1,.024,'z',false)}
+  else if(theme==='forest'){rbox(base,MAT_WOOD,0,1.14,0,1.86,.17,.19,.07);for(const [x,sc] of [[-.56,.8],[0,1.05],[.56,.85]]){sph(base,'#63b95a',x,1.31,.02,.24*sc,.14*sc,.2*sc);sph(base,'#7fd06c',x+.12,1.35,.06,.14*sc,.1*sc,.12*sc,false)}}
+  else if(theme==='circus'){rbox(base,stripeMat(['#ff7a7a','#ffd166'],10),0,1.14,0,1.86,.16,.18,.06);rbox(base,'#fff6e0',0,1.235,0,.9,.05,.04,.02,false)}
+  else{rbox(base,stripeMat(['#ffd6e8','#fff6e0'],10),0,1.14,0,1.86,.16,.18,.07);mesh(base,new T.ConeGeometry(.17,.28,14),'#ffb3d1',0,1.37,0);sph(base,bulb,0,1.55,0,.06,false)}
+  for(let i=0;i<7;i++)sph(base,i%2?bulb:glow(col,1.7),-.72+i*.24,1.04,.1,.048,false);
+  rbox(base,'#8a6a4b',0,1.56,-.01,1.58,.5,.06,.05,false);
+  const sg=new T.Mesh(new T.PlaneGeometry(1.52,.46),new T.MeshBasicMaterial({map:signTex(cfg.icon,cfg.short,col),transparent:true,side:T.DoubleSide}));
+  sg.position.set(0,1.56,.045);base.add(sg);
+  const pole=group(base,0,1.8,0);cyl(pole,MAT_BRASS,0,.24,0,.022,.5,false);const fg=group(pole,0,.42,0);
+  const fl=mesh(fg,new T.ConeGeometry(.11,.34,3),col,.17,0,0,1,1,.22,false);fl.rotation.z=-Math.PI/2;
+  sway(fg,'z',.2,2.6,Math.random()*6.28);
+  aoBlob(gv.position.x,gv.position.z,1.45,'strong',1.3,.7);
+}
+// ---- 精修载具母版：摩天轮吊舱 / 碰碰车 / 卡丁车 / 碰碰船 / 小火车车厢 ----
+function buildGondola(cab,col,i){
+  cab.userData.ph=i*1.37;
+  rbox(cab,'#5b4a64',0,-.62,0,1.1,.08,.98,.3);
+  rbox(cab,col,0,-.52,0,1.04,.18,.94,.12);
+  rbox(cab,'#fff6e0',0,-.42,0,1.0,.05,.9,.06,false);
+  for(const x of [-.44,.44])for(const z of [-.38,.38])cyl(cab,MAT_BRASS,x,-.06,z,.035,.82,false);
+  for(const x of [-.44,.44])cyl(cab,'#fff6e0',x,-.28,0,.026,.6,false);
+  for(const z of [-.38,.38])rbox(cab,MAT_GLASS,0,-.03,z,.76,.6,.035,.02,false);
+  for(const x of [-.41,.41])rbox(cab,MAT_GLASS,x,-.03,0,.035,.6,.68,.02,false);
+  for(const z of [-.38,.38])rbox(cab,MAT_BRASS,0,.29,z,.9,.06,.06,.03,false);
+  rbox(cab,col,0,.41,0,1.16,.12,1.04,.3);
+  rbox(cab,'#fff6e0',0,.49,0,1.0,.06,.88,.2,false);
+  sph(cab,col,0,.55,0,.17,.14,.17);sph(cab,bulb,0,.66,0,.07,false);
+  for(const k of [-.36,.36])beam(cab,MAT_BRASS,v(k,-.02,0),v(k*.5,.45,0),.03);
+  for(const s of [-1,1]){cyl(cab,MAT_BRASS,s*.5,.1,0,.028,.9,false);sph(cab,bulb,s*.5,.56,0,.05,false);halo(cab,s*.5,.56,0,.8)}
+  rbox(cab,'#ff8a5c',0,-.545,0,.84,.06,.72,.05,false);
+  rbox(cab,'#ff8a5c',0,-.3,-.4,.84,.34,.08,.05,false);
+}
+function buildBumperCar(c,col,i){
+  torusRing(c,'#242833',0,.33,0,.84,.155,'y');
+  torusRing(c,'#f4f4f4',0,.33,0,.99,.03,'y',false);
+  rbox(c,col,0,.43,0,1.0,.34,1.1,.24);
+  rbox(c,'#fff6e0',0,.6,-.05,.62,.08,.66,.2,false);
+  rbox(c,col,0,.58,.28,.66,.16,.5,.14);
+  rbox(c,'#2c3140',0,.34,0,.96,.16,.12,.08);
+  rbox(c,col,0,.74,-.42,.72,.26,.18,.08);
+  rbox(c,'#2b3142',0,.66,-.12,.56,.1,.52,.08,false);
+  rbox(c,'#2b3142',0,.8,-.3,.56,.28,.09,.06,false);
+  beam(c,MAT_IRON,v(0,.66,.26),v(0,.94,.14),.035);
+  torusRing(c,MAT_IRON,0,.965,.13,.155,.035,'z',false);sph(c,MAT_GOLD,0,.965,.13,.045,false);
+  cyl(c,MAT_IRON,0,.42,.54,.028,.5,false).rotation.x=.9;
+  for(const s of [-1,1]){sph(c,glow('#bfe9ff',1.8),s*.3,.6,.56,.06,false);sph(c,glow('#ff6a6a',1.5),s*.34,.66,-.5,.05,false);rbox(c,MAT_GOLD,s*.5,.5,-.05,.03,.2,.7,.015,false)}
+  mesh(c,new T.CircleGeometry(.13,20),'#fff6e0',0,.47,.565,1,1,1,false);
+  mesh(c,new T.RingGeometry(.11,.145,20),glow(col,1.2),0,.47,.57,1,1,1,false);
+  sph(c,i%2?cyanG:bulb,0,.72,.62,.05,false);
+}
+function buildKart(c,col,i){
+  rbox(c,'#2f3542',0,.16,0,.68,.08,1.1,.06,false);
+  rbox(c,col,0,.27,0,.6,.2,1.0,.14);
+  mesh(c,new T.ConeGeometry(.2,.36,16),col,0,.26,.6,1,1,1).rotation.x=Math.PI/2;
+  rbox(c,col,0,.34,.3,.5,.12,.36,.1);
+  rbox(c,'#fff6e0',0,.405,.3,.16,.02,.2,.012,false);
+  rbox(c,'#2f3542',0,.42,-.26,.42,.3,.09,.06);
+  rbox(c,'#ff7a7a',0,.5,-.3,.38,.2,.06,.03,false);
+  rbox(c,col,0,.57,-.46,.54,.06,.15,.04,false);
+  for(const s of [-1,1])rbox(c,MAT_IRON,s*.25,.57,-.46,.04,.14,.12,.02,false);
+  const wh=cgeo('kwh',()=>new T.CylinderGeometry(.16,.16,.11,18)),hb=cgeo('khb',()=>new T.CylinderGeometry(.075,.075,.12,12));
+  for(const x of [-.31,.31])for(const z of [-.36,.34]){mesh(c,wh,'#22252e',x,.15,z).rotation.z=Math.PI/2;mesh(c,hb,MAT_GOLD,x,.15,z).rotation.z=Math.PI/2}
+  cyl(c,MAT_IRON,0,.44,.18,.032,.36,false).rotation.x=.88;
+  torusRing(c,MAT_IRON,0,.61,.14,.12,.03,'z',false);sph(c,MAT_GOLD,0,.61,.14,.035,false);
+  for(const s of [-1,1]){sph(c,bulb,s*.18,.31,.52,.05,false);cyl(c,MAT_IRON,s*.18,.32,-.54,.03,.26,false).rotation.x=-.5;sph(c,MAT_IRON,s*.18,.4,-.64,.04,false)}
+}
+function buildBumperBoat(b,col,i){
+  torusRing(b,'#f4f4f4',0,.17,0,.64,.135,'y');
+  torusRing(b,col,0,.19,0,.78,.03,'y',false);
+  rbox(b,col,0,.26,0,.78,.3,.9,.22);
+  rbox(b,'#fff6e0',0,.415,0,.52,.06,.62,.12,false);
+  rbox(b,'#2b3142',0,.36,-.16,.46,.1,.42,.06,false);
+  rbox(b,'#2b3142',0,.5,-.34,.46,.26,.08,.04,false);
+  rbox(b,col,0,.58,-.36,.56,.24,.1,.05);
+  beam(b,MAT_IRON,v(0,.42,.24),v(0,.68,.2),.03);
+  torusRing(b,MAT_IRON,0,.7,.19,.13,.03,'z',false);
+  rbox(b,MAT_GLASS,0,.6,.42,.5,.26,.03,.02,false).rotation.x=-.25;
+  for(const s of [-1,1]){rbox(b,MAT_BRASS,s*.27,.6,.4,.03,.28,.03,.01,false).rotation.x=-.25;sph(b,bulb,s*.36,.46,.46,.055,false)}
+  cyl(b,MAT_IRON,0,.35,-.55,.03,.26,false).rotation.x=-.55;
+  sph(b,glow(col,1.4),0,.78,-.46,.05,false);
+  const fl=group(b,0,.72,-.42);cyl(fl,MAT_BRASS,0,.12,0,.018,.28,false);const fg=mesh(fl,new T.ConeGeometry(.09,.24,3),col,.1,.22,0,1,1,.25,false);fg.rotation.z=-Math.PI/2;sway(fl,'z',.16,3.1,i*1.4);
+}
+function buildTrainCoach(c){
+  rbox(c,'#ffd166',0,.24,0,.86,.24,1.5,.16);
+  rbox(c,'#e0a93f',0,.1,0,.9,.12,.62,.08,false);
+  rbox(c,'#b5455a',0,.1,0,.94,.08,.7,.06,false);
+  for(const s of [-1,1]){rbox(c,'#fff6e0',s*.41,.44,0,.07,.36,1.32,.04);for(const z of [-.36,0,.36])rbox(c,MAT_GLASS,s*.455,.46,z,.03,.2,.24,.02,false)}
+  for(const z of [-.68,.68]){rbox(c,'#fff6e0',0,.44,z,.82,.36,.07,.04);rbox(c,MAT_GLASS,0,.46,z*1.0,.56,.2,.025,.02,false)}
+  rbox(c,'#b5455a',0,.68,0,.98,.1,1.66,.12);
+  rbox(c,'#8f3247',0,.735,0,.7,.04,1.3,.1,false);
+  for(const z of [-.32,.32])rbox(c,'#35c9b5',0,.36,z,.64,.13,.26,.06,false);
+  for(const z of [-.56,.56])rbox(c,'#35c9b5',0,.44,z,.64,.2,.06,.04,false);
+  for(const z of [-.72,.72])sph(c,bulb,0,.5,z,.065,false);
+  for(const s of [-1,1])sph(c,glow('#ffd166',1.5),s*.28,.77,0,.055,false);
+  rbox(c,MAT_BRASS,0,.34,0,.9,.035,1.54,.02,false);
+}
 function bulbs(p,list,y,col,size=.07){for(const [x,z] of list)sph(p,col,x,y,z,size,false)}
 function regRide(cfg){
   const p=cfg.gate,col=cfg.col;
   const gv=group(scene,p.x,0,p.z);cfg.gateGrp=gv;
-  { // 入口小牌坊：两根立柱 + 横梁 + 灯串
+  { // 主题门头 + 名牌（糖果/太空/森林/海洋/马戏）
     const L=Math.hypot(p.x,p.z)||1,tx=-p.z/L,tz=p.x/L;
     gv.rotation.y=Math.atan2(-tz,tx);
-    rbox(gv,'#efe4cf',0,.03,0,2.0,.06,.6,.05,false);
-    for(const s of [-1,1]){cyl(gv,MAT_BRASS,s*.82,.6,0,.055,1.14);sph(gv,glow(col,1.9),s*.82,1.22,0,.085,false);halo(gv,s*.82,1.22,0,1.0)}
-    rbox(gv,col,0,1.16,0,1.86,.16,.16,.06);
-    rbox(gv,'#fff6e0',0,1.16,.085,1.0,.09,.02,.02,false);
-    for(let i=0;i<6;i++)sph(gv,i%2?bulb:glow(col,1.6),-.66+i*.264,1.05,.09,.045,false);
+    buildGate(gv,cfg,gateTheme(cfg,rides.length),col);
   }
   if(cfg.rr){cfg.ob={x:cfg.cx,z:cfg.cz,r:cfg.rr};obstacles.push(cfg.ob)}
   for(const where of ['pins','rides']){const b=document.createElement('button');b.style.setProperty('--accent',col);
     if(where==='pins'){b.className='pin';b.innerHTML=`<span>${cfg.icon}</span> ${cfg.name}`;cfg.pin=b}
     else{cfg.btn=b;b.title=cfg.name;b.innerHTML=`<span class="ico">${cfg.icon}</span><span class="nm">${cfg.short}</span><span class="meta"></span>`}
     b.onclick=()=>guide(rides.indexOf(cfg));$('#'+where).append(b)}
+  if(cfg.cx!==undefined&&cfg.rr)aoBlob(cfg.cx,cfg.cz,Math.max(2.2,cfg.rr*1.16),'strong');
   rides.push(cfg);return cfg;
 }
 function seatAt(parent,x,y,z){return group(parent,x,y,z)}
@@ -59,18 +194,11 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
     beam(rotor,'#d8c08a',v(R*.24*Math.sin(a),-R*.24*Math.cos(a),0),v(x,y,0),.05);
     sph(rotor,i%2?cyanG:pinkG,x,y,.78,.1,false);sph(rotor,i%2?cyanG:pinkG,x,y,-.78,.1,false);
     const cab=group(rotor,x,y,0);
-    for(const k of [-.44,.44])beam(cab,MAT_BRASS,v(k,-.54,0),v(k*.55,.5,0),.035);
-    rbox(cab,['#ff8a8a','#49c9b8','#ffd166','#b492f5'][i%4],0,-.58,0,1.08,.1,.92,.08);
-    rbox(cab,['#ff8a8a','#49c9b8','#ffd166','#b492f5'][i%4],0,-.3,-.42,1.04,.5,.1,.08);
-    for(const k of [-.5,.5])rbox(cab,'#fff6e0',k,-.32,0,.07,.46,.86,.05);
-    for(const k of [-.46,.46])for(const zz of [-.38,.38])cyl(cab,MAT_BRASS,k,-.1,zz,.03,1.0,false);
-    rbox(cab,'#fff6e0',0,.44,0,1.18,.1,1.0,.1);
-    rbox(cab,'#ff7a6b',0,.5,0,1.0,.08,.84,.06,false);
-    sph(cab,bulb,0,.6,0,.08,false);sph(cab,bulb,-.5,.5,.42,.05,false);sph(cab,cyanG,.5,.5,-.42,.05,false);
+    buildGondola(cab,['#ff8a8a','#49c9b8','#ffd166','#b492f5'][i%4],i);
     cabins.push([cab,seatAt(cab,0,-.5,.02)])}
   for(let i=0;i<48;i++){const a=i*TAU/48;sph(rotor,i%3===0?cyanG:i%3===1?bulb:pinkG,Math.sin(a)*R,Math.cos(a)*R,.82,.068,false)}
   regRide({root:w,name:'星环摩天轮',short:'摩天轮',icon:'◈',col:'#ffd185',cx,cz,rr:6.0,gate:inward(cx,cz,7.6),exit:inward(cx,cz,7.0),duration:10,board:1.1,seat:cabins[0][1],sit:true,yoff:-.05,hint:'摩天轮升到星空下！',
-    tick(e,dt){rotor.rotation.z+=dt*.16;for(const [c] of cabins)c.rotation.z=-rotor.rotation.z}});
+    tick(e,dt){rotor.rotation.z+=dt*.16;for(const [c] of cabins)c.rotation.z=-rotor.rotation.z+Math.sin(e*1.1+c.userData.ph)*.055}});
 }
 
 // 2) RAINBOW SPIRAL SLIDE — 彩虹螺旋滑道：草坪土丘、木塔、条纹顶、螺旋梯、滑道
@@ -149,15 +277,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
   for(const [x0,z0,x1,z1] of [[-6.2,-4.4,6.2,-4.4],[-6.2,4.4,6.2,4.4],[-6.2,-4.4,-6.2,4.4],[6.2,-4.4,6.2,4.4]])beam(a,glow('#8fd8ff',1.0),v(x0,.92,z0),v(x1,.92,z1),.035);
   const cars=[],cc=['#ff7a7a','#35c9b5','#ffd66b','#b08cff','#ff9ad5','#7fc8f0'];
   for(let i=0;i<6;i++){const c=group(a,(i-2.5)*2.2,0,(i%2?-1.5:1.5));
-    torusRing(c,'#2f3542',0,.34,0,.82,.16,'y');
-    rbox(c,cc[i],0,.42,0,1.02,.36,1.12,.22);
-    rbox(c,'#fff6e0',0,.62,-.06,.6,.1,.62,.08);
-    rbox(c,cc[i],0,.8,-.42,.7,.26,.14,.06);
-    beam(c,MAT_IRON,v(0,.62,.3),v(0,.92,.18),.04);
-    mesh(c,new T.TorusGeometry(.15,.035,8,20),MAT_IRON,0,.95,.16);
-    cyl(c,MAT_IRON,0,.34,.5,.028,.52).rotation.x=.9;sph(c,i%2?cyanG:bulb,0,.64,.66,.065,false);
-    sph(c,'#fff3b8',-.3,.46,.48,.075,false);sph(c,'#fff3b8',.3,.46,.48,.075,false);
-    torusRing(c,'#ffffff',0,.3,0,.86,.025,'y',false);
+    buildBumperCar(c,cc[i],i);
     cars.push({g:c,seat:seatAt(c,0,.7,0),vx:(i%2?1:-1)*2.1,vz:(i<3?1:-1)*1.7})}
   cars[0].g.position.set(0,0,0);cars[0].vx=0;cars[0].vz=0;
   regRide({root:a,name:'霓虹碰碰车',short:'碰碰车',icon:'⚡',col:'#7af5eb',cx,cz,rr:8.0,gate:inward(cx,cz,9.6),exit:inward(cx,cz,9.0),duration:8,board:.8,seat:cars[0].seat,sit:true,yoff:0,drive:'bumper',hint:'WASD / 方向键驾驶碰碰车，去撞它们！',
@@ -217,8 +337,14 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
     sph(c,i%2?cyanG:bulb,-.36,.46,0,.07,false);
     cars.push({g:c,seat:seatAt(c,0,.24,0)})}
   const gate=v(-6.1,0,-69.2);
+  const tmpP=v(),tmpT=v(),tmpA=v(),tmpB=v(),tmpQ=new T.Quaternion(),UPX=v(1,0,0);
   regRide({root:null,name:'星际过山车',short:'过山车',icon:'➤',col:'#ff7d7d',cx:gate.x,cz:gate.z,rr:0,gate,exit:v(0,0,-66.1),duration:999,board:.7,seat:cars[0].seat,sit:true,yoff:0,hint:'过山车绕乐园狂奔，抓紧啦！',loopCurve:curve,loopSpeed:.05,alignDock(){const cur=wrap((this.phase||0)+elapsed*.05),d=wrap(.7083-cur);if(d>.05&&d<.94)this.phase=(this.phase||0)+d-.04},
-    tick(e,dt){const base=(this.phase||0)+e*.05;cars.forEach((c,i)=>{const t=wrap(base-i*.012);const p=curve.getPointAt(t);c.g.position.copy(p);const tg=curve.getTangentAt(t);c.g.quaternion.setFromUnitVectors(v(1,0,0),tg.normalize())})}});
+    tick(e,dt){const base=(this.phase||0)+e*.05;
+      for(let i=0;i<cars.length;i++){const c=cars[i],t=wrap(base-i*.012);curve.getPointAt(t,tmpP);c.g.position.copy(tmpP);curve.getTangentAt(t,tmpT).normalize();
+        curve.getTangentAt(wrap(t-.008),tmpA);curve.getTangentAt(wrap(t+.008),tmpB);
+        const bank=Math.max(-.32,Math.min(.32,-(tmpT.z*(tmpB.x-tmpA.x)-tmpT.x*(tmpB.z-tmpA.z))*4.6));
+        c.g.quaternion.setFromUnitVectors(UPX,tmpT);if(Math.abs(bank)>.002)c.g.quaternion.premultiply(tmpQ.setFromAxisAngle(tmpT,bank));}
+    }});
 }
 
 // 6) PIRATE SHIP — 海盗船：双 A 字支架、逐节收窄的木船、桅杆帆旗
@@ -459,13 +585,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
       rbox(c,'#fff6e0',0,.72,-.36,.66,.44,.6,.1);rbox(c,'#b5455a',0,1.0,-.36,.74,.1,.7,.06);
       for(const z of [-.5,.5])sph(c,'#fff3b8',0,.5,z,.08,false);
     }else{ // 车厢
-      rbox(c,'#ffd166',0,.24,0,.84,.24,1.5,.16);
-      rbox(c,'#e8b64c',0,.1,0,.88,.12,.5,.08,false);
-      for(const s of [-1,1])rbox(c,'#fff6e0',s*.4,.46,0,.07,.34,1.4,.04);
-      for(const z of [-.5,.5])rbox(c,'#fff6e0',0,.46,z,.8,.34,.07,.04);
-      rbox(c,'#b5455a',0,.68,0,.94,.1,1.64,.08);
-      for(const z of [-.3,.3])rbox(c,'#35c9b5',0,.36,z,.66,.14,.3,.06,false);
-      for(const z of [-.72,.72])sph(c,bulb,0,.46,z,.06,false);
+      buildTrainCoach(c);
     }
     for(const x of [-.42,.42])for(const z of [-.46,.46])mesh(c,new T.CylinderGeometry(.15,.15,.08,16),MAT_IRON,x,.15,z).rotation.z=Math.PI/2;
     cars.push({g:c,seat:seatAt(c,0,.45,0)})}
@@ -695,15 +815,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
     for(let i=0;i<9;i++)sph(arch,i%2?bulb:cyanG,-1.6+i*.4,1.86,.08,.06,false);}
   const cols=[coral,teal,gold,violet],cars=[];
   for(let i=0;i<4;i++){const c=group(p),col=cols[i];
-    rbox(c,col,0,.26,0,.62,.2,1.02,.14);
-    rbox(c,'#2f3542',0,.18,0,.68,.08,1.08,.06,false);
-    mesh(c,new T.ConeGeometry(.2,.34,12),col,0,.24,.58).rotation.x=Math.PI/2;
-    rbox(c,'#2f3542',0,.42,-.24,.42,.3,.08,.04);
-    rbox(c,'#fff6e0',0,.38,.02,.36,.06,.42,.03,false);
-    rbox(c,col,0,.56,-.44,.52,.06,.14,.04,false);
-    for(const x of [-.3,.3])for(const z of [-.36,.34])mesh(c,new T.CylinderGeometry(.15,.15,.1,16),'#22252e',x,.15,z).rotation.z=Math.PI/2;
-    cyl(c,MAT_IRON,0,.44,.18,.035,.34).rotation.x=.9;mesh(c,new T.TorusGeometry(.11,.028,8,16),MAT_IRON,0,.6,.14);
-    for(const s of [-1,1])sph(c,bulb,s*.2,.3,.5,.055,false);
+    buildKart(c,col,i);
     cars.push({g:c,seat:seatAt(c,0,.42,0)})}
   regRide({root:p,name:'迷你卡丁车',short:'卡丁车',icon:'⬢',col:'#ff9a6b',cx,cz,rr:6.0,gate:inward(cx,cz,7.6),exit:inward(cx,cz,7.0),duration:9,board:.8,seat:cars[0].seat,sit:true,yoff:0,hint:'卡丁车冲呀，握紧方向盘！',
     tick(e,dt){const base=e*.13;cars.forEach((c,i)=>{const t=wrap(base-i*.04);c.g.position.copy(curve.getPointAt(t)).setY(.08);const tg=curve.getTangentAt(t);c.g.rotation.y=Math.atan2(tg.x,tg.z)})}});
@@ -713,7 +825,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
 {
   const cx=24.3,cz=-28.6,p=group(scene,cx,0,cz);
   cyl(p,MAT_STONE,0,.12,0,3.95,.24);torusRing(p,'#e9dcc0',0,.26,0,3.72,.16,'y',false);
-  const water=mesh(p,new T.CylinderGeometry(3.56,3.56,.08,56),new T.MeshStandardMaterial({color:'#3fa8e0',roughness:.06,metalness:.4}),0,.2,0,1,1,1,false);
+  const water=mesh(p,new T.CylinderGeometry(3.56,3.56,.08,56),makeWaterMat('#e0f6ff',3.0,.021),0,.2,0,1,1,1,false);
   torusRing(p,'#e9dcc0',0,.25,0,3.5,.12,'y',false);torusRing(p,'#fff6e0',0,.29,0,3.3,.05,'y',false);
   torusRing(p,'#bfe9ff',0,.245,0,2.4,.03,'y',false);torusRing(p,'#bfe9ff',0,.245,0,1.4,.03,'y',false);
   for(let i=0;i<8;i++){const a=i*TAU/8+.4,r=2.7+(i%2)*.5;cyl(p,i%3?'#4fae62':'#3f9a55',Math.cos(a)*r,.25,Math.sin(a)*r,.25,.03,false);
@@ -1000,7 +1112,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
 {
   const cx=-40.8,cz=22.5,p=group(scene,cx,0,cz);
   cyl(p,MAT_STONE,0,.12,0,3.3,.24);torusRing(p,'#e9dcc0',0,.25,0,3.1,.14,'y',false);
-  const water=mesh(p,new T.CylinderGeometry(3.0,3.0,.08,48),new T.MeshStandardMaterial({color:'#3fa8e0',roughness:.06,metalness:.4}),0,.2,0,1,1,1,false);
+  const water=mesh(p,new T.CylinderGeometry(3.0,3.0,.08,48),makeWaterMat('#e0f6ff',3.0,.021),0,.2,0,1,1,1,false);
   torusRing(p,'#bfe9ff',0,.24,0,2.2,.03,'y',false);
   for(let i=0;i<10;i++){const a=i*TAU/10;sph(p,'#ffffff',Math.cos(a)*1.6,.24,Math.sin(a)*1.6,.16,.03,.1,false)}
   const curve=new T.CatmullRomCurve3([v(-1.9,0,0),v(0,0,-1.9),v(1.9,0,0),v(0,0,1.9)],true);
@@ -1017,7 +1129,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
 {
   const cx=-50.0,cz=14.9,p=group(scene,cx,0,cz);
   cyl(p,MAT_STONE,0,.12,0,2.5,.24);torusRing(p,'#e9dcc0',0,.25,0,2.32,.13,'y',false);
-  mesh(p,new T.CylinderGeometry(2.22,2.22,.08,44),new T.MeshStandardMaterial({color:'#3fa8e0',roughness:.06,metalness:.4}),0,.2,0,1,1,1,false);
+  mesh(p,new T.CylinderGeometry(2.22,2.22,.08,44),makeWaterMat('#e0f6ff',3.0,.021),0,.2,0,1,1,1,false);
   for(let i=0;i<8;i++){const a=i*TAU/8;sph(p,'#ffffff',Math.cos(a)*1.3,.24,Math.sin(a)*1.3,.15,.03,.1,false)}
   const roll=group(p,0,.85,0),cols=['#ff7a7a','#fff6e0','#35c9b5','#ffd166','#7fc8f0','#fff6e0'];
   const cylG2=new T.CylinderGeometry(1.0,1.0,1.9,24,1,true);
@@ -1034,13 +1146,12 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
 {
   const cx=-57.3,cz=2.6,p=group(scene,cx,0,cz);
   cyl(p,MAT_STONE,0,.12,0,4.1,.24);torusRing(p,'#e9d9b8',0,.26,0,3.92,.15,'y',false);
-  mesh(p,new T.CylinderGeometry(3.7,3.7,.08,56),new T.MeshStandardMaterial({color:'#4db4e6',roughness:.06,metalness:.45}),0,.21,0,1,1,1,false);
+  mesh(p,new T.CylinderGeometry(3.7,3.7,.08,56),makeWaterMat('#ffffff',3.4,.019),0,.21,0,1,1,1,false);
   torusRing(p,'#bfe9ff',0,.25,0,3.3,.03,'y',false);torusRing(p,'#bfe9ff',0,.25,0,2.0,.03,'y',false);
   for(let i=0;i<16;i++){const a=i*TAU/16;sph(p,'#ffffff',Math.cos(a)*2.7,.25,Math.sin(a)*2.7,.15,.03,.1,false)}
   const boats=[],bc=['#ff7a7a','#35c9b5','#ffd166','#b08cff','#7fc8f0'];
   for(let i=0;i<5;i++){const a=i*TAU/5,b=group(p,Math.cos(a)*2.1,.16,Math.sin(a)*2.1);
-    torusRing(b,'#f4f4f4',0,.16,0,.62,.13,'y');rbox(b,bc[i],0,.24,0,.78,.3,.86,.2);rbox(b,'#fff6e0',0,.42,-.02,.5,.1,.55,.06,false);
-    rbox(b,bc[i],0,.56,-.3,.54,.26,.1,.05);cyl(b,MAT_IRON,0,.5,.3,.03,.5).rotation.x=.4;sph(b,bulb,0,.76,.42,.06,false);
+    buildBumperBoat(b,bc[i],i);
     boats.push({g:b,seat:seatAt(b,0,.3,0),vx:(i%2?1:-1)*1.2,vz:(i<2?1:-1)*1.0})}
   regRide({root:p,name:'碰碰船',short:'碰碰船',icon:'◇',col:'#8fe0ff',cx,cz,rr:4.6,gate:inward(cx,cz,6.1),exit:inward(cx,cz,5.5),duration:9,board:.8,seat:boats[0].seat,sit:true,yoff:0,hint:'在水池里碰碰船，水花四溅！',
     tick(e,dt){for(const b of boats){b.g.position.x+=b.vx*dt;b.g.position.z+=b.vz*dt;
@@ -1199,7 +1310,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
 {
   const cx=15.1,cz=-55.9,p=group(scene,cx,0,cz);
   cyl(p,MAT_STONE,0,.12,0,3.4,.24);torusRing(p,'#e9dcc0',0,.25,0,3.2,.14,'y',false);
-  mesh(p,new T.CylinderGeometry(3.05,3.05,.08,48),new T.MeshStandardMaterial({color:'#4db4e6',roughness:.06,metalness:.4}),0,.2,0,1,1,1,false);
+  mesh(p,new T.CylinderGeometry(3.05,3.05,.08,48),makeWaterMat('#e0f6ff',2.8,.02),0,.2,0,1,1,1,false);
   torusRing(p,'#bfe9ff',0,.24,0,2.4,.03,'y',false);
   cyl(p,'#ffd166',0,1.2,0,.3,2.2);mesh(p,new T.ConeGeometry(.7,.6,16),'#ff7a7a',0,2.5,0);sph(p,bulb,0,2.9,0,.1,false);
   const rotorG=group(p,0,.18,0),ducks=[],cols=['#ffd166','#fff6e0','#ffb36b','#ffe08a'];
@@ -1340,7 +1451,7 @@ function seatAt(parent,x,y,z){return group(parent,x,y,z)}
   const pool=group(p,1.9,0,0);
   cyl(pool,MAT_STONE,0,.16,0,2.5,.32);
   mesh(pool,new T.CylinderGeometry(2.2,2.2,.2,32),'#9b8a70',0,.3,0,1,1,1,false);
-  const water=mesh(pool,new T.CircleGeometry(2.12,36),new T.MeshStandardMaterial({color:'#4db8ee',roughness:.08,metalness:.4,transparent:true,opacity:.88}),0,.345,0,1,1,1,false);water.rotation.x=-Math.PI/2;
+  const water=mesh(pool,new T.CircleGeometry(2.12,36),makeWaterMat('#e8fbff',2.0,.024,{transparent:true,opacity:.9}),0,.345,0,1,1,1,false);water.rotation.x=-Math.PI/2;
   torusRing(pool,'#e6d7bd',0,.44,0,2.24,.15,'y',false);
   for(let i=0;i<10;i++){const a=i*TAU/10+.2;sph(pool,i%2?bulb:cyanG,Math.cos(a)*2.38,.52,Math.sin(a)*2.38,.075,false)}
   for(let i=0;i<7;i++){const a=i*TAU/7;sph(pool,'#c9ab8f',Math.cos(a)*2.38,.3,Math.sin(a)*2.38,.24,.14,.24,false)}
@@ -1415,3 +1526,8 @@ for(const [x,y,z,c,int] of [[-12.5,5,-5.5,'#ffaf5f',28],[14,4,-4.5,'#ffc86b',26]
   };
   for(const r of rides){r.pose=POSE_BY_SHORT[r.short]||(r.drive?'drive':(r.sit===false?null:'sit'))}
 }
+// 统一压低环境反射对漫反射的冲淡，仅保留金属/玻璃/水面的高光质感
+(function tuneEnv(){const done=new Set(),boost=new Set([MAT_GOLD,MAT_BRASS,MAT_GLASS,MAT_IRON]);
+  scene.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!m||done.has(m)||!m.isMeshStandardMaterial)continue;done.add(m);m.envMapIntensity=boost.has(m)?.8:(m.map&&m.roughness<.12?.75:.22)}});
+})();
+buildAO();

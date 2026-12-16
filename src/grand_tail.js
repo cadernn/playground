@@ -16,6 +16,8 @@ let heading=0;                                   // 主角当前朝向（平滑�
 function setViewBtn(){$('#viewBtn').textContent='视角 '+VIEW_L[viewMode]}
 function speak(s,sec=3){msg=s;msgTimer=sec}
 function AC(){if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();return audio}
+function rideChime(r){if(!sound)return;const seq=r.pose==='handsUp'?[660,880,1175]:r.pose==='wave'?[784,988,1175]:r.pose==='drive'?[523,659,784]:[587,784];
+  try{const c=AC(),now=c.currentTime;seq.forEach((f,i)=>{const o=c.createOscillator(),a=c.createGain(),t0=now+i*.085;o.type=i%2?'triangle':'sine';o.frequency.value=f;a.gain.setValueAtTime(.0001,t0);a.gain.exponentialRampToValueAtTime(.05,t0+.018);a.gain.exponentialRampToValueAtTime(.0008,t0+.34);o.connect(a);a.connect(c.destination);o.start(t0);o.stop(t0+.38)})}catch(e){}}
 function ping(f=560){if(!sound)return;try{const c=AC(),o=c.createOscillator(),a=c.createGain(),now=c.currentTime;o.frequency.value=f;a.gain.setValueAtTime(.05,now);a.gain.exponentialRampToValueAtTime(.001,now+.26);o.connect(a);a.connect(c.destination);o.start();o.stop(now+.28)}catch{}}
 // ===== 背景音乐：WebAudio 实时合成的游乐园小调 =====
 // 16 小节曲式（C 大调）：A 主题 → A' 变奏 → B 高潮 → A'' 回归；八音盒主旋律 + 竖琴琶音 +
@@ -449,7 +451,7 @@ mapCv.addEventListener('pointerdown',e=>{const rc=mapCv.getBoundingClientRect(),
   let best=-1,bd=1e9;for(const [i,r] of rides.entries()){const [px,py]=m2p(r.cx,r.cz),d=Math.hypot(px-x,py-y);if(d<bd){bd=d;best=i}}
   if(best>=0&&bd<38){setSheet(null);guide(best)}});
 
-function start(i){if(ride)return;const r=rides[i];
+function start(i){if(ride)return;const r=rides[i];rideChime(r);
   ride={i,t:0,from:actor.position.clone(),a:theta,drive:r.drive||null,boardPt:r.boardPt?r.boardPt.clone():null};
   if(r.alignDock)r.alignDock();
   r.active=true;carInput.x=carInput.z=0;balloonInput.x=balloonInput.z=balloonInput.up=0;planeInput.up=0;if(typeof setSheet==='function')setSheet(null);
